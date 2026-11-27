@@ -46,9 +46,10 @@ class HistoryViewModel(
                 HistoryListResult.Error("Не удалось загрузить историю за август 2026.")
             }
             else -> {
-                val filtered = receipts.filter { receipt ->
-                    val matchesPeriod =
-                        receipt.monthIndex == period.monthIndex && receipt.year == period.year
+                val monthReceipts = receipts.filter {
+                    it.monthIndex == period.monthIndex && it.year == period.year
+                }
+                val filtered = monthReceipts.filter { receipt ->
                     val matchesCategory = category == null || receipt.category == category
                     val matchesQuery = normalizedQuery.isEmpty() ||
                             receipt.shopName.normalizeForSearch().contains(normalizedQuery) ||
@@ -57,10 +58,13 @@ class HistoryViewModel(
                             receipt.items.any { item ->
                                 item.name.normalizeForSearch().contains(normalizedQuery)
                             }
-                    matchesPeriod && matchesCategory && matchesQuery
+                    matchesCategory && matchesQuery
                 }
-                if (filtered.isEmpty()) HistoryListResult.Empty
-                else HistoryListResult.Content(filtered)
+                when {
+                    monthReceipts.isEmpty() -> HistoryListResult.Empty
+                    filtered.isEmpty() -> HistoryListResult.NoMatches
+                    else -> HistoryListResult.Content(filtered)
+                }
             }
         }
         HistoryUiState(

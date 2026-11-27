@@ -10,6 +10,7 @@ sealed interface HistoryListResult {
     @Immutable
     data class Content(val receipts: List<Receipt>) : HistoryListResult
     data object Empty : HistoryListResult
+    data object NoMatches : HistoryListResult
     @Immutable
     data class Error(val message: String) : HistoryListResult
 }

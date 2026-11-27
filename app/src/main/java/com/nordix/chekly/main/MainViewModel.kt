@@ -81,18 +81,12 @@ class MainViewModel(
                 }
             }
             MainAction.Retry -> {
-                savedStateHandle[KEY_TAB] = AppTab.HOME.name
-                savedStateHandle[KEY_MONTH_INDEX] = 9
-                savedStateHandle[KEY_YEAR] = 2026
-                _uiState.update { current ->
-                    current.copy(
-                        currentTab = AppTab.HOME,
-                        selectedMonthIndex = 9,
-                        selectedYear = 2026,
-                        result = evaluateResult(monthIndex = 9, year = 2026),
-                        userMessage = "Данные успешно обновлены"
-                    )
-                }
+                updatePeriod(
+                    monthIndex = 9,
+                    year = 2026,
+                    userMessage = "Данные успешно обновлены"
+                )
+                selectTab(AppTab.HOME)
             }
             MainAction.MessageShown -> {
                 _uiState.update { it.copy(userMessage = null) }

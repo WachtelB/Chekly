@@ -12,12 +12,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nordix.chekly.R
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.CheklySearchField
 import com.nordix.chekly.main.components.ReceiptCard
@@ -40,6 +44,7 @@ fun HistoryListScreenContainer(
         onQueryChange = viewModel::onQueryChange,
         onCategorySelect = viewModel::onCategoryToggle,
         onResetFilters = viewModel::onResetFilters,
+        onAddReceiptClick = { onMainAction(MainAction.AddReceiptClick) },
         onReceiptClick = onReceiptClick,
         onPrevMonthClick = { onMainAction(MainAction.PrevMonthClick) },
         onNextMonthClick = { onMainAction(MainAction.NextMonthClick) },
@@ -55,6 +60,7 @@ fun HistoryListScreen(
     onQueryChange: (String) -> Unit,
     onCategorySelect: (String?) -> Unit,
     onResetFilters: () -> Unit,
+    onAddReceiptClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onPrevMonthClick: () -> Unit,
     onNextMonthClick: () -> Unit,
@@ -116,14 +122,32 @@ fun HistoryListScreen(
             HistoryListResult.Loading -> LoadingStateView()
             is HistoryListResult.Error -> ErrorStateView(
                 message = result.message,
-                buttonText = "Сбросить фильтр",
+                buttonText = stringResource(R.string.history_reset_filters),
                 onRetryClick = onResetFilters
             )
-            HistoryListResult.Empty -> EmptyStateView(
-                monthName = state.selectedMonth,
-                year = state.selectedYear,
-                onAddReceiptClick = onResetFilters
-            )
+            HistoryListResult.Empty -> {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    item {
+                        EmptyStateView(
+                            monthName = state.selectedMonth,
+                            year = state.selectedYear,
+                            onAddReceiptClick = onAddReceiptClick
+                        )
+                    }
+                }
+            }
+            HistoryListResult.NoMatches -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(CheklyDimens.ScreenPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+                ) {
+                    Text(stringResource(R.string.history_no_matches))
+                    OutlinedButton(onClick = onResetFilters) {
+                        Text(stringResource(R.string.history_reset_filters))
+                    }
+                }
+            }
             is HistoryListResult.Content -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
