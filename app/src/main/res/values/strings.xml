@@ -39,6 +39,5 @@
     <string name="sheet_select_month">Выберите месяц и год</string>
     <string name="button_apply">Применить</string>
 
-    <string name="challenge_note_label">Личная цель / заметка к челленджу</string>
     <string name="button_retry">Повторить</string>
 </resources>

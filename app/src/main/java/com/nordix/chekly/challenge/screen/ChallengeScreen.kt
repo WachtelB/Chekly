@@ -3,12 +3,9 @@ package com.nordix.chekly.challenge.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,7 +15,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nordix.chekly.R
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.ChallengeAction
-import com.nordix.chekly.challenge.ChallengeResult
 import com.nordix.chekly.challenge.ChallengeUiState
 import com.nordix.chekly.ui.theme.CheklyDimens
 import com.nordix.chekly.ui.theme.CheklyTheme
@@ -36,20 +32,16 @@ fun ChallengeScreen(
             .padding(CheklyDimens.SheetHorizontalPadding),
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingLarge)
     ) {
-        when (val result = state.result) {
-            ChallengeResult.Loading -> {
-                CircularProgressIndicator()
-                Text(text = stringResource(R.string.state_loading))
-            }
-            ChallengeResult.Empty -> {
+        when (state) {
+            ChallengeUiState.Empty -> {
                 Text(
                     text = stringResource(R.string.challenge_invalid),
                     style = MaterialTheme.typography.headlineSmall
                 )
             }
-            is ChallengeResult.Error -> {
+            is ChallengeUiState.Error -> {
                 Text(
-                    text = result.message,
+                    text = stringResource(R.string.challenge_invalid),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -57,7 +49,7 @@ fun ChallengeScreen(
                     Text(stringResource(R.string.button_retry))
                 }
             }
-            is ChallengeResult.Content -> {
+            is ChallengeUiState.Content -> {
                 Text(
                     text = stringResource(R.string.challenge_title),
                     style = MaterialTheme.typography.headlineSmall
@@ -65,20 +57,13 @@ fun ChallengeScreen(
                 Text(
                     text = stringResource(
                         R.string.challenge_description,
-                        result.challenge.category,
-                        result.challenge.limitRub,
-                        result.challenge.days
+                        state.challenge.category,
+                        state.challenge.limitRub,
+                        state.challenge.days
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                OutlinedTextField(
-                    value = state.note,
-                    onValueChange = { onAction(ChallengeAction.NoteChanged(it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.challenge_note_label)) },
-                    singleLine = true
-                )
-                if (result.accepted) {
+                if (state.accepted) {
                     Text(
                         text = stringResource(R.string.challenge_accepted),
                         color = MaterialTheme.colorScheme.primary,
@@ -102,12 +87,8 @@ fun ChallengeScreen(
 private fun ChallengeScreenContentPreview() {
     CheklyTheme(dynamicColor = false) {
         ChallengeScreen(
-            state = ChallengeUiState(
-                note = "Попробую готовить дома всю неделю",
-                result = ChallengeResult.Content(
-                    challenge = Challenge(category = "Кафе", limitRub = 2000, days = 14),
-                    accepted = false
-                )
+            state = ChallengeUiState.Content(
+                challenge = Challenge(category = "Кафе", limitRub = 2000, days = 14)
             ),
             onAction = {},
             onClose = {}
@@ -120,9 +101,7 @@ private fun ChallengeScreenContentPreview() {
 private fun ChallengeScreenErrorPreview() {
     CheklyTheme(dynamicColor = false) {
         ChallengeScreen(
-            state = ChallengeUiState(
-                result = ChallengeResult.Error("Некорректная или повреждённая ссылка челленджа")
-            ),
+            state = ChallengeUiState.Error(),
             onAction = {},
             onClose = {}
         )
@@ -134,7 +113,7 @@ private fun ChallengeScreenErrorPreview() {
 private fun ChallengeScreenEmptyPreview() {
     CheklyTheme(dynamicColor = false) {
         ChallengeScreen(
-            state = ChallengeUiState(result = ChallengeResult.Empty),
+            state = ChallengeUiState.Empty,
             onAction = {},
             onClose = {}
         )

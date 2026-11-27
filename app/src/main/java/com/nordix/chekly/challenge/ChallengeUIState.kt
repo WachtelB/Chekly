@@ -3,24 +3,19 @@ package com.nordix.chekly.challenge
 import androidx.compose.runtime.Immutable
 
 @Immutable
-sealed interface ChallengeResult {
-    data object Loading : ChallengeResult
+sealed interface ChallengeUiState {
+    val userMessage: String?
+        get() = null
+
+    data object Empty : ChallengeUiState
 
     @Immutable
     data class Content(
         val challenge: Challenge,
-        val accepted: Boolean
-    ) : ChallengeResult
-
-    data object Empty : ChallengeResult
+        val accepted: Boolean = false,
+        override val userMessage: String? = null
+    ) : ChallengeUiState
 
     @Immutable
-    data class Error(val message: String) : ChallengeResult
+    data class Error(override val userMessage: String? = null) : ChallengeUiState
 }
-
-@Immutable
-data class ChallengeUiState(
-    val note: String = "",
-    val result: ChallengeResult = ChallengeResult.Loading,
-    val userMessage: String? = null
-)
