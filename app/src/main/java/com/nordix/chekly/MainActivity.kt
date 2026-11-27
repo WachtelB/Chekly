@@ -12,23 +12,27 @@ import com.nordix.chekly.main.screen.MainScreenContainer
 import com.nordix.chekly.navigation.ReceiptDeepLink
 import com.nordix.chekly.ui.theme.CheklyTheme
 
+private const val KEY_PENDING_RECEIPT_ID = "pending_receipt_id"
+
 class MainActivity : LoggedActivity() {
 
-    private var deepLinkReceiptId by mutableStateOf<String?>(null)
+    private var pendingReceiptId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        if (savedInstanceState == null) {
-            deepLinkReceiptId = ReceiptDeepLink.parseReceiptId(intent?.data)
+        pendingReceiptId = if (savedInstanceState == null) {
+            ReceiptDeepLink.parseReceiptId(intent.data)
+        } else {
+            savedInstanceState.getString(KEY_PENDING_RECEIPT_ID)
         }
 
         setContent {
             CheklyTheme {
                 MainScreenContainer(
-                    initialDeepLinkReceiptId = deepLinkReceiptId,
-                    onDeepLinkConsumed = { deepLinkReceiptId = null },
+                    deepLinkReceiptId = pendingReceiptId,
+                    onDeepLinkConsumed = { pendingReceiptId = null },
                     onShareChallenge = { challenge ->
                         shareChallenge(this@MainActivity, challenge)
                     }
@@ -37,11 +41,16 @@ class MainActivity : LoggedActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_RECEIPT_ID, pendingReceiptId)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         ReceiptDeepLink.parseReceiptId(intent.data)?.let { id ->
-            deepLinkReceiptId = id
+            pendingReceiptId = id
         }
     }
 }

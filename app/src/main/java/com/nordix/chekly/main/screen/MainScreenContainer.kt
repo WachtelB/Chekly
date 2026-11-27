@@ -61,7 +61,7 @@ import com.nordix.chekly.navigation.selectHomeReceiptPreview
 fun MainScreenContainer(
     onShareChallenge: (Challenge) -> Unit,
     modifier: Modifier = Modifier,
-    initialDeepLinkReceiptId: String? = null,
+    deepLinkReceiptId: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
     viewModel: MainViewModel = viewModel()
 ) {
@@ -80,10 +80,10 @@ fun MainScreenContainer(
         backNavigationBehavior = BackNavigationBehavior.PopLatest
     )
 
-    LaunchedEffect(initialDeepLinkReceiptId) {
-        initialDeepLinkReceiptId?.let { receiptId ->
-            viewModel.onAction(MainAction.TabSelected(AppTab.HISTORY))
+    LaunchedEffect(deepLinkReceiptId) {
+        deepLinkReceiptId?.let { receiptId ->
             historyBackStack.selectHistoryReceipt(receiptId)
+            viewModel.onAction(MainAction.TabSelected(AppTab.HISTORY))
             onDeepLinkConsumed()
         }
     }

@@ -124,7 +124,7 @@ fun MainScreen(
                         ReceiptCard(
                             receipt = receipt,
                             modifier = Modifier.clickable {
-                                onAction(MainAction.ReceiptClicked(receipt.shopName))
+                                onAction(MainAction.ReceiptClicked(receiptId = receipt.id))
                             }
                         )
                     }

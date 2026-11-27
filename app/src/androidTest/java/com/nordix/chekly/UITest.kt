@@ -8,10 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nordix.chekly.data.sampleReceipts
 import com.nordix.chekly.main.AppTab
@@ -224,6 +227,28 @@ class CheklyUITest {
 
         composeTestRule.onNodeWithText("Применить").performClick()
         assertTrue(applied)
+    }
+
+    @Test
+    fun mainScreen_receiptClickSendsReceiptId() {
+        val receipt = sampleReceipts.first()
+        val receipts = listOf(receipt)
+        var clickedAction: MainAction? = null
+
+        composeTestRule.setContent {
+            CheklyTheme {
+                MainScreen(
+                    state = MainUiState(
+                        result = MainResult.Content(receipts, calculateCategoryExpenses(receipts))
+                    ),
+                    onAction = { clickedAction = it }
+                )
+            }
+        }
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText(receipt.shopName))
+        composeTestRule.onNodeWithText(receipt.shopName).performClick()
+        assertEquals(MainAction.ReceiptClicked(receipt.id), clickedAction)
     }
 
     @Test
