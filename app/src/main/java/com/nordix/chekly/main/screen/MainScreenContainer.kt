@@ -66,7 +66,10 @@ fun MainScreenContainer(
                     LoadingStateView()
                 }
                 AppTab.ADD -> {
-                    AddReceiptScreen(onSave = viewModel::onAction)
+                    AddReceiptScreen(
+                        onSave = viewModel::onAction,
+                        onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
+                    )
                 }
                 AppTab.BUDGET -> {
                     ErrorStateView(

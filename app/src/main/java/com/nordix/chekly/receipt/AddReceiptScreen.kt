@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import com.nordix.chekly.ui.theme.CheklyDimens
 @Composable
 internal fun AddReceiptScreen(
     onSave: (MainAction.SaveReceipt) -> Unit,
+    onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var shopName by rememberSaveable { mutableStateOf("") }
@@ -81,6 +83,12 @@ internal fun AddReceiptScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.receipt_save))
+        }
+        OutlinedButton(
+            onClick = onCancel,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.button_cancel))
         }
     }
 }

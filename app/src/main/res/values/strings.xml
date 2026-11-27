@@ -34,6 +34,7 @@
     <string name="receipt_category">Категория</string>
     <string name="receipt_amount">Сумма, ₽</string>
     <string name="receipt_save">Сохранить чек</string>
+    <string name="button_cancel">Отмена</string>
     <string name="receipt_photo_add">Добавить фото чека</string>
     <string name="receipt_photo_replace">Заменить фото</string>
     <string name="receipt_photo_remove">Убрать фото</string>
