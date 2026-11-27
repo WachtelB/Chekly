@@ -10,6 +10,12 @@ sealed interface MainAction {
     data class ReceiptClicked(val shopName: String) : MainAction
     data object SeeAllClick : MainAction
     data object AddReceiptClick : MainAction
+    data class SaveReceipt(
+        val shopName: String,
+        val category: String,
+        val amountRub: Long,
+        val photoUri: String?
+    ) : MainAction
     data object ProfileClick : MainAction
     data object Retry : MainAction
     data object MessageShown : MainAction

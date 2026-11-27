@@ -22,6 +22,7 @@ import com.nordix.chekly.main.components.CheklyBottomBar
 import com.nordix.chekly.main.components.MonthPickerBottomSheet
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.receipt.AddReceiptScreen
 
 @Composable
 fun MainScreenContainer(
@@ -64,7 +65,10 @@ fun MainScreenContainer(
                 AppTab.HISTORY -> {
                     LoadingStateView()
                 }
-                AppTab.ADD, AppTab.BUDGET -> {
+                AppTab.ADD -> {
+                    AddReceiptScreen(onSave = viewModel::onAction)
+                }
+                AppTab.BUDGET -> {
                     ErrorStateView(
                         onRetryClick = { viewModel.onAction(MainAction.Retry) }
                     )
