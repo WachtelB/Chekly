@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -104,68 +103,74 @@ fun ReceiptDetailScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(CheklyDimens.CardPadding),
-                verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
-            ) {
-                Text(text = receipt.shopName, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = "${receipt.category} • ${receipt.dateText}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Адрес: ${receipt.shopAddress}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
-
-                Text(
-                    text = "Позиции в чеке (${receipt.items.size}):",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    items(receipt.items, key = { it.id }) { item ->
+                    Column(
+                        modifier = Modifier.padding(CheklyDimens.CardPadding),
+                        verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+                    ) {
+                        Text(
+                            text = receipt.shopName,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Text(
+                            text = "${receipt.category} • ${receipt.dateText}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Адрес: ${receipt.shopAddress}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+
+                        Text(
+                            text = "Позиции в чеке (${receipt.items.size}):",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+
+                        receipt.items.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${item.name} × ${item.quantity}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${item.totalRub} ₽",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
                             Text(
-                                text = "${item.name} × ${item.quantity}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "${item.totalRub} ₽",
-                                style = MaterialTheme.typography.titleMedium
+                                text = "${receipt.amountRub} ₽",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = "${receipt.amountRub} ₽",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }
