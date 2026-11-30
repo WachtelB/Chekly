@@ -1,11 +1,19 @@
 package com.nordix.chekly.data
 
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.io.IOException
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import kotlin.time.Duration.Companion.milliseconds
 
 @Immutable
 @Serializable
@@ -41,7 +49,7 @@ data class Receipt(
         get() = items.sumOf { it.totalRub }
 }
 
-object ReceiptRepository {
+object ReceiptRepository : ReceiptsDataSource {
     private val _receipts = MutableStateFlow(sampleReceipts)
     val receipts: StateFlow<List<Receipt>> = _receipts.asStateFlow()
 
@@ -54,6 +62,57 @@ object ReceiptRepository {
 
     fun getReceiptById(id: String): Receipt? {
         return _receipts.value.find { it.id == id }
+    }
+
+    override suspend fun searchReceipts(
+        period: SelectedPeriod,
+        query: String,
+        category: String?,
+        sortOrder: ReceiptSortOrder
+    ): ReceiptSearchResponse = withContext(Dispatchers.Default) {
+        delay(350.milliseconds)
+
+        val normalizedQuery = query.normalizeForSearch()
+        if (normalizedQuery == "error" || normalizedQuery == "ошибка") {
+            throw IOException("Ошибка фильтрации чеков. Проверьте запрос.")
+        }
+        if (period.monthIndex == 7 && period.year == 2026) {
+            throw IOException("Не удалось загрузить историю за август 2026.")
+        }
+
+        var hasAnyInPeriod = false
+        var totalSpentRub = 0L
+        val matchingReceipts = mutableListOf<Receipt>()
+        for (receipt in receipts.value) {
+            ensureActive()
+            if (receipt.monthIndex != period.monthIndex || receipt.year != period.year) continue
+            hasAnyInPeriod = true
+            if (category != null && receipt.category != category) continue
+            totalSpentRub += receipt.amountRub
+
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                    receipt.shopName.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.category.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.shopAddress.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.items.any { item ->
+                        ensureActive()
+                        item.name.normalizeForSearch().contains(normalizedQuery)
+                    }
+            if (matchesQuery) matchingReceipts.add(receipt)
+        }
+
+        val sorted = when (sortOrder) {
+            ReceiptSortOrder.BY_DATE_DESC -> {
+                val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", russianLocale)
+                dateFormat.isLenient = false
+                matchingReceipts.sortedByDescending { receipt ->
+                    dateFormat.parse(receipt.dateText, ParsePosition(0))?.time ?: Long.MIN_VALUE
+                }
+            }
+            ReceiptSortOrder.BY_AMOUNT_DESC -> matchingReceipts.sortedByDescending { it.amountRub }
+            ReceiptSortOrder.BY_AMOUNT_ASC -> matchingReceipts.sortedBy { it.amountRub }
+        }
+        ReceiptSearchResponse(sorted, hasAnyInPeriod, totalSpentRub)
     }
 
     fun updateReceipt(

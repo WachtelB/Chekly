@@ -30,8 +30,22 @@
 
     <string name="state_empty_title">За %1$s %2$d пока нет чеков</string>    <string name="state_empty_subtitle">Добавьте чек или импортируйте покупки</string>
     <string name="button_add_receipt">Добавить чек</string>
+    <string name="history_title">История покупок</string>
+    <string name="history_search_placeholder">Поиск по магазину или товару…</string>
     <string name="history_no_matches">По заданным фильтрам чеки не найдены</string>
-    <string name="history_reset_filters">Сбросить фильтры</string>
+    <string name="history_no_matches_query">По запросу «%1$s» чеки не найдены</string>
+    <string name="history_no_matches_category">В категории «%1$s» за этот месяц чеков нет</string>
+    <string name="history_reset_filters">Сбросить поиск и фильтры</string>
+    <string name="history_sort_order">Сортировка: %1$s</string>
+    <string name="history_sort_newest">Сначала новые</string>
+    <string name="history_sort_most_expensive">Сначала дороже</string>
+    <string name="history_sort_least_expensive">Сначала дешевле</string>
+    <string name="history_budget_month">Лимит на месяц</string>
+    <string name="history_budget_category">Лимит для категории «%1$s»</string>
+    <string name="history_budget_spent">Потрачено %1$s ₽ из %2$s ₽</string>
+    <string name="history_budget_no_limit">Для этой категории лимит не установлен</string>
+    <string name="history_budget_exceeded">Лимит превышен</string>
+    <string name="history_refresh_limits">Обновить</string>
 
     <string name="state_loading">Синхронизация истории чеков…</string>
     <string name="state_error_title">Раздел временно недоступен</string>
