@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import com.nordix.chekly.R
 import com.nordix.chekly.main.components.allMonths
-import com.nordix.chekly.receipt.ReceiptStore
+import com.nordix.chekly.addreceipt.ReceiptStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

@@ -1,4 +1,4 @@
-package com.nordix.chekly.receipt
+package com.nordix.chekly.addreceipt
 
 import android.content.Context
 import android.content.Intent

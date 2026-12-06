@@ -1,4 +1,4 @@
-package com.nordix.chekly.receipt
+package com.nordix.chekly.addreceipt
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,29 +15,20 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.nordix.chekly.R
-import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
 internal fun AddReceiptScreen(
-    onSave: (MainAction.SaveReceipt) -> Unit,
+    state: AddReceiptUiState,
+    onAction: (AddReceiptAction) -> Unit,
+    onSave: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var shopName by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var photoUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val amountRub = amount.trim().toLongOrNull()?.takeIf { it > 0 }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -51,35 +42,37 @@ internal fun AddReceiptScreen(
             style = MaterialTheme.typography.headlineSmall
         )
         OutlinedTextField(
-            value = shopName,
-            onValueChange = { shopName = it },
+            value = state.shopName,
+            onValueChange = { onAction(AddReceiptAction.ShopNameChanged(it)) },
             label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
         OutlinedTextField(
-            value = category,
-            onValueChange = { category = it },
+            value = state.category,
+            onValueChange = { onAction(AddReceiptAction.CategoryChanged(it)) },
             label = { Text(stringResource(R.string.receipt_category)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
         OutlinedTextField(
-            value = amount,
-            onValueChange = { amount = it },
+            value = state.amount,
+            onValueChange = { onAction(AddReceiptAction.AmountChanged(it)) },
             label = { Text(stringResource(R.string.receipt_amount)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
         )
-        ReceiptPhotoPicker(photoUri = photoUri, onPhotoChange = { photoUri = it })
+        ReceiptPhotoPicker(
+            photoUri = state.photoUri,
+            permissionDenied = state.photoPermissionDenied,
+            enabled = state.photoStep == ReceiptPhotoStep.Idle,
+            onPickPhoto = { onAction(AddReceiptAction.PickPhoto) },
+            onRemovePhoto = { onAction(AddReceiptAction.RemovePhoto) }
+        )
         Button(
-            onClick = {
-                if (amountRub != null) {
-                    onSave(MainAction.SaveReceipt(shopName.trim(), category.trim(), amountRub, photoUri))
-                }
-            },
-            enabled = shopName.isNotBlank() && category.isNotBlank() && amountRub != null,
+            onClick = onSave,
+            enabled = state.canSave,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.receipt_save))

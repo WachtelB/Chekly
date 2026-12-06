@@ -22,16 +22,22 @@ import com.nordix.chekly.main.components.CheklyBottomBar
 import com.nordix.chekly.main.components.MonthPickerBottomSheet
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
-import com.nordix.chekly.receipt.AddReceiptScreen
+import com.nordix.chekly.addreceipt.AddReceiptScreen
+import com.nordix.chekly.addreceipt.AddReceiptViewModel
 
 @Composable
-fun MainScreenContainer(
+internal fun MainScreenContainer(
     onShareChallenge: (Challenge) -> Unit,
+    addReceiptViewModel: AddReceiptViewModel,
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.currentTab) {
+        if (uiState.currentTab != AppTab.ADD) addReceiptViewModel.reset()
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -66,8 +72,11 @@ fun MainScreenContainer(
                     LoadingStateView()
                 }
                 AppTab.ADD -> {
+                    val addReceiptState by addReceiptViewModel.uiState.collectAsStateWithLifecycle()
                     AddReceiptScreen(
-                        onSave = viewModel::onAction,
+                        state = addReceiptState,
+                        onAction = addReceiptViewModel::onAction,
+                        onSave = { addReceiptViewModel.saveAction()?.let(viewModel::onAction) },
                         onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
                     )
                 }
