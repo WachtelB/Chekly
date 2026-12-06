@@ -25,6 +25,13 @@ interface ReceiptsDataSource {
     ): ReceiptSearchResponse
 }
 
+interface ReceiptDetailsDataSource {
+    suspend fun loadReceipt(id: String): Receipt
+    suspend fun saveReceipt(receipt: Receipt): Receipt
+}
+
+interface ReceiptDataSource : ReceiptsDataSource, ReceiptDetailsDataSource
+
 internal val russianLocale: Locale = Locale.forLanguageTag("ru-RU")
 
 internal fun String.normalizeForSearch(): String =

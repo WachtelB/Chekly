@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 internal fun HttpResponse.toReceiptRequestError(): ReceiptRequestError = when (status) {
+    HttpStatusCode.BadRequest -> ReceiptRequestError.InvalidData
     HttpStatusCode.Unauthorized -> ReceiptRequestError.Unauthorized
     HttpStatusCode.NotFound -> ReceiptRequestError.NotFound
     HttpStatusCode.Conflict -> ReceiptRequestError.Conflict

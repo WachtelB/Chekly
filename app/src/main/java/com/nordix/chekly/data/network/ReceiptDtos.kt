@@ -25,7 +25,8 @@ internal data class ReceiptDto(
     @SerialName("date_text") val dateText: String,
     @SerialName("month_index") val monthIndex: Int,
     val year: Int,
-    val items: List<ReceiptItemDto>
+    val items: List<ReceiptItemDto>,
+    val version: Long = 1L
 )
 
 @Serializable
@@ -36,6 +37,23 @@ internal data class ReceiptItemDto(
     @SerialName("price_rub") val priceRub: Long
 )
 
+@Serializable
+internal data class UpdateReceiptDto(
+    @SerialName("shop_name") val shopName: String,
+    @SerialName("shop_address") val shopAddress: String,
+    val category: String,
+    val items: List<ReceiptItemDto>,
+    val version: Long
+)
+
+internal fun Receipt.toUpdateDto() = UpdateReceiptDto(
+    shopName = shopName,
+    shopAddress = shopAddress,
+    category = category,
+    items = items.map { ReceiptItemDto(it.id, it.name, it.quantity, it.priceRub) },
+    version = version
+)
+
 internal fun ReceiptsPageDto.toDomain(): ReceiptSearchResponse {
     if (totalSpentRub < 0 || nextCursor?.isBlank() == true) {
         throw ReceiptRequestException(ReceiptRequestError.InvalidData)
@@ -43,8 +61,8 @@ internal fun ReceiptsPageDto.toDomain(): ReceiptSearchResponse {
     return ReceiptSearchResponse(items.map { it.toDomain() }, hasAnyInPeriod, totalSpentRub, nextCursor)
 }
 
-private fun ReceiptDto.toDomain(): Receipt {
-    if (id.isBlank() || shopName.isBlank() || monthIndex !in 0..11 ||
+internal fun ReceiptDto.toDomain(): Receipt {
+    if (id.isBlank() || shopName.isBlank() || monthIndex !in 0..11 || version < 1 ||
         items.any { it.id.isBlank() || it.quantity <= 0 || it.priceRub < 0 }
     ) {
         throw ReceiptRequestException(ReceiptRequestError.InvalidData)
@@ -57,6 +75,7 @@ private fun ReceiptDto.toDomain(): Receipt {
         dateText = dateText,
         monthIndex = monthIndex,
         year = year,
-        items = items.map { ReceiptItem(it.id, it.name, it.quantity, it.priceRub) }
+        items = items.map { ReceiptItem(it.id, it.name, it.quantity, it.priceRub) },
+        version = version
     )
 }

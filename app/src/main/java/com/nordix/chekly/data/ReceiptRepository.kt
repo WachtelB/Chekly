@@ -43,13 +43,14 @@ data class Receipt(
     val dateText: String,
     val monthIndex: Int = 9,
     val year: Int = 2026,
-    val items: List<ReceiptItem> = emptyList()
+    val items: List<ReceiptItem> = emptyList(),
+    val version: Long = 1L
 ) {
     val amountRub: Long
         get() = items.sumOf { it.totalRub }
 }
 
-object ReceiptRepository : ReceiptsDataSource {
+object ReceiptRepository : ReceiptDataSource {
     private val _receipts = MutableStateFlow(sampleReceipts)
     val receipts: StateFlow<List<Receipt>> = _receipts.asStateFlow()
 
@@ -116,27 +117,28 @@ object ReceiptRepository : ReceiptsDataSource {
         ReceiptSearchResponse(sorted, hasAnyInPeriod, totalSpentRub)
     }
 
-    fun updateReceipt(
-        id: String,
-        shopName: String,
-        shopAddress: String,
-        category: String,
-        dateText: String,
-        items: List<ReceiptItem>
-    ) {
+    override suspend fun loadReceipt(id: String): Receipt =
+        getReceiptById(id) ?: throw ReceiptRequestException(ReceiptRequestError.NotFound)
+
+    override suspend fun saveReceipt(receipt: Receipt): Receipt {
+        val saved = receipt.copy(version = receipt.version + 1)
         _receipts.update { list ->
-            list.map { receipt ->
-                if (receipt.id == id) {
-                    receipt.copy(
-                        shopName = shopName.trim(),
-                        shopAddress = shopAddress.trim(),
-                        category = category.trim(),
-                        dateText = dateText.trim(),
-                        items = items
-                    )
-                } else {
-                    receipt
-                }
+            val current = list.find { it.id == receipt.id }
+                ?: throw ReceiptRequestException(ReceiptRequestError.NotFound)
+            if (current.version != receipt.version) {
+                throw ReceiptRequestException(ReceiptRequestError.Conflict)
+            }
+            list.map { if (it.id == saved.id) saved else it }
+        }
+        return saved
+    }
+
+    internal fun publishSavedReceipt(receipt: Receipt) {
+        _receipts.update { list ->
+            if (list.none { it.id == receipt.id }) {
+                list + receipt
+            } else {
+                list.map { if (it.id == receipt.id && it.version < receipt.version) receipt else it }
             }
         }
     }

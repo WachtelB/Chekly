@@ -20,14 +20,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.main.states.ErrorStateView
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
+import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
@@ -38,40 +40,41 @@ fun ReceiptDetailScreenContainer(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val viewModel: ReceiptDetailViewModel = viewModel(key = "detail_$receiptId", factory = ReceiptDetailViewModel.Factory)
     val receipts by ReceiptRepository.receipts.collectAsStateWithLifecycle()
-    val receipt = remember(receipts, receiptId) {
-        receipts.find { it.id == receiptId }
+    val savedVersion = receipts.find { it.id == receiptId }?.version
+    LaunchedEffect(receiptId, savedVersion) {
+        viewModel.load(receiptId)
     }
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    ReceiptDetailScreen(
-        receiptId = receiptId,
-        receipt = receipt,
-        allowEdit = allowEdit,
-        onEditClick = { onEditClick(receiptId) },
-        onBackClick = onBackClick,
-        modifier = modifier
-    )
+    when (val result = state) {
+        ReceiptDetailState.Loading -> LoadingStateView(modifier)
+        is ReceiptDetailState.Content -> ReceiptDetailScreen(
+            receipt = result.receipt,
+            allowEdit = allowEdit,
+            onEditClick = { onEditClick(receiptId) },
+            onBackClick = onBackClick,
+            modifier = modifier
+        )
+        is ReceiptDetailState.Error -> ReceiptLoadErrorView(
+            error = result.error,
+            onRetry = { viewModel.load(receiptId) },
+            onTokenChanged = viewModel::updateToken,
+            onBack = onBackClick,
+            modifier = modifier
+        )
+    }
 }
 
 @Composable
-fun ReceiptDetailScreen(
-    receiptId: String,
-    receipt: Receipt?,
+private fun ReceiptDetailScreen(
+    receipt: Receipt,
     allowEdit: Boolean,
     onEditClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (receipt == null) {
-        ErrorStateView(
-            message = "Чек с ID «$receiptId» не найден или был удалён.",
-            buttonText = "Назад к списку",
-            onRetryClick = onBackClick,
-            modifier = modifier
-        )
-        return
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()

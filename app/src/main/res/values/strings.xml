@@ -58,6 +58,14 @@
     <string name="history_error_timeout">Сервер отвечает слишком долго. Попробуй ещё раз.</string>
     <string name="history_error_connection">Сервер недоступен. Проверь соединение и попробуй ещё раз.</string>
     <string name="history_error_invalid_data">Не удалось прочитать данные с сервера.</string>
+    <string name="receipt_not_found">Чек не найден или был удалён.</string>
+    <string name="receipt_back">Назад к чекам</string>
+    <string name="receipt_conflict">Этот чек уже изменили. Твои правки остались в черновике.</string>
+    <string name="receipt_load_latest">Посмотреть актуальную версию</string>
+    <string name="receipt_latest">Актуальная версия чека</string>
+    <string name="receipt_conflict_hint">Если оставишь черновик, сможешь проверить его и сохранить снова.</string>
+    <string name="receipt_keep_draft">Оставить черновик</string>
+    <string name="receipt_replace_draft">Заменить черновик</string>
 
     <string name="state_loading">Синхронизация истории чеков…</string>
     <string name="state_error_title">Раздел временно недоступен</string>
