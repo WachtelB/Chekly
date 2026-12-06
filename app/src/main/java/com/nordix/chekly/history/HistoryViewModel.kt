@@ -2,7 +2,12 @@ package com.nordix.chekly.history
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewModelScope
+import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.ReceiptRepository
@@ -36,9 +41,9 @@ private const val KEY_CATEGORY = "history_selected_category"
 private const val KEY_SORT_ORDER = "history_sort_order"
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class HistoryViewModel @JvmOverloads constructor(
+class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receiptsDataSource: ReceiptsDataSource = ReceiptRepository,
+    private val receiptsDataSource: ReceiptsDataSource,
     private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository
 ) : ViewModel() {
 
@@ -86,7 +91,7 @@ class HistoryViewModel @JvmOverloads constructor(
             emit(loading.copy(result = loadHistory(params)))
         }.catch { error ->
             if (error !is IOException) throw error
-            emit(loading.copy(result = HistoryListResult.Error(error.message ?: "Не удалось загрузить историю")))
+            emit(loading.copy(result = HistoryListResult.Error("Не удалось загрузить историю")))
         }
     }.onStart { emit(currentLoadingState()) }
 
@@ -164,6 +169,15 @@ class HistoryViewModel @JvmOverloads constructor(
                 limits = limits,
                 limitsError = if (limits == null) "Лимиты бюджета временно недоступны" else null
             )
+        }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val application = this[APPLICATION_KEY] as CheklyApplication
+                HistoryViewModel(createSavedStateHandle(), application.historyReceipts)
+            }
         }
     }
 }

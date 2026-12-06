@@ -40,7 +40,7 @@ fun HistoryListScreenContainer(
     onReceiptClick: (String) -> Unit,
     onMainAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HistoryViewModel = viewModel()
+    viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryListScreen(

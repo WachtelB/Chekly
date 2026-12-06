@@ -1,0 +1,53 @@
+package com.nordix.chekly.data.network
+
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptItem
+import com.nordix.chekly.data.ReceiptSearchResponse
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class ReceiptsPageDto(
+    val items: List<ReceiptDto>,
+    @SerialName("has_any_in_period") val hasAnyInPeriod: Boolean,
+    @SerialName("total_spent_rub") val totalSpentRub: Long,
+    @SerialName("next_cursor") val nextCursor: String? = null
+)
+
+@Serializable
+internal data class ReceiptDto(
+    val id: String,
+    @SerialName("shop_name") val shopName: String,
+    @SerialName("shop_address") val shopAddress: String,
+    val category: String,
+    @SerialName("date_text") val dateText: String,
+    @SerialName("month_index") val monthIndex: Int,
+    val year: Int,
+    val items: List<ReceiptItemDto>
+)
+
+@Serializable
+internal data class ReceiptItemDto(
+    val id: String,
+    val name: String,
+    val quantity: Int,
+    @SerialName("price_rub") val priceRub: Long
+)
+
+internal fun ReceiptsPageDto.toDomain() = ReceiptSearchResponse(
+    receipts = items.map { it.toDomain() },
+    hasAnyInPeriod = hasAnyInPeriod,
+    totalSpentRub = totalSpentRub,
+    nextCursor = nextCursor
+)
+
+private fun ReceiptDto.toDomain() = Receipt(
+    id = id,
+    shopName = shopName,
+    shopAddress = shopAddress,
+    category = category,
+    dateText = dateText,
+    monthIndex = monthIndex,
+    year = year,
+    items = items.map { ReceiptItem(it.id, it.name, it.quantity, it.priceRub) }
+)
