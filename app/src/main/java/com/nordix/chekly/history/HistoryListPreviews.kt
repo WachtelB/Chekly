@@ -56,6 +56,8 @@ private fun HistoryScreenPreview(state: HistoryUiState) {
             onSortOrderChange = {},
             onResetFilters = {},
             onRetry = {},
+            onLoadMore = {},
+            onReauthorize = {},
             onAddReceiptClick = {},
             onReceiptClick = {},
             onPrevMonthClick = {},

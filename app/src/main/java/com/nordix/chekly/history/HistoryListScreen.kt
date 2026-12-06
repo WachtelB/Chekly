@@ -16,6 +16,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,9 +26,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
+import com.nordix.chekly.history.components.HistoryPageFooter
 import com.nordix.chekly.history.components.HistorySortMenu
+import com.nordix.chekly.history.components.HistoryTokenDialog
+import com.nordix.chekly.history.components.messageResource
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.CheklySearchField
 import com.nordix.chekly.main.components.ReceiptCard
@@ -50,6 +57,8 @@ fun HistoryListScreenContainer(
         onSortOrderChange = viewModel::onSortOrderChange,
         onResetFilters = viewModel::onResetFilters,
         onRetry = viewModel::onRetry,
+        onLoadMore = viewModel::onLoadMore,
+        onReauthorize = viewModel::onReauthorize,
         onAddReceiptClick = { onMainAction(MainAction.AddReceiptClick) },
         onReceiptClick = onReceiptClick,
         onPrevMonthClick = { onMainAction(MainAction.PrevMonthClick) },
@@ -68,6 +77,8 @@ fun HistoryListScreen(
     onSortOrderChange: (ReceiptSortOrder) -> Unit,
     onResetFilters: () -> Unit,
     onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onReauthorize: (String) -> Unit,
     onAddReceiptClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onPrevMonthClick: () -> Unit,
@@ -76,6 +87,17 @@ fun HistoryListScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showTokenDialog by remember { mutableStateOf(false) }
+    if (showTokenDialog) {
+        HistoryTokenDialog(
+            onConfirm = { token ->
+                showTokenDialog = false
+                onReauthorize(token)
+            },
+            onDismiss = { showTokenDialog = false }
+        )
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
             periodText = state.periodText,
@@ -127,10 +149,12 @@ fun HistoryListScreen(
             when (val result = state.result) {
                 HistoryListResult.Loading -> item { LoadingStateView() }
                 is HistoryListResult.Error -> item {
+                    val requiresToken = result.error == ReceiptRequestError.Unauthorized
                     ErrorStateView(
-                        message = result.message,
-                        buttonText = stringResource(R.string.button_retry),
-                        onRetryClick = onRetry
+                        message = stringResource(result.error.messageResource()),
+                        buttonText = stringResource(if (requiresToken) R.string.history_sign_in_again else R.string.button_retry),
+                        buttonEnabled = !state.retryBlocked,
+                        onRetryClick = if (requiresToken) ({ showTokenDialog = true }) else onRetry
                     )
                 }
                 HistoryListResult.Empty -> item {
@@ -160,6 +184,17 @@ fun HistoryListScreen(
                             receipt = receipt,
                             modifier = itemPadding.clickable { onReceiptClick(receipt.id) }
                         )
+                    }
+                    if (result.nextCursor != null) {
+                        item {
+                            HistoryPageFooter(
+                                state = result.nextPage,
+                                retryBlocked = state.retryBlocked,
+                                onLoadMore = onLoadMore,
+                                onSignIn = { showTokenDialog = true },
+                                modifier = itemPadding
+                            )
+                        }
                     }
                 }
             }

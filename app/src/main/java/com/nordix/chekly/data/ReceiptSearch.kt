@@ -20,7 +20,8 @@ interface ReceiptsDataSource {
         period: SelectedPeriod,
         query: String,
         category: String?,
-        sortOrder: ReceiptSortOrder
+        sortOrder: ReceiptSortOrder,
+        cursor: String? = null
     ): ReceiptSearchResponse
 }
 

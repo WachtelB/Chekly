@@ -68,7 +68,8 @@ object ReceiptRepository : ReceiptsDataSource {
         period: SelectedPeriod,
         query: String,
         category: String?,
-        sortOrder: ReceiptSortOrder
+        sortOrder: ReceiptSortOrder,
+        cursor: String?
     ): ReceiptSearchResponse = withContext(Dispatchers.Default) {
         delay(350.milliseconds)
 

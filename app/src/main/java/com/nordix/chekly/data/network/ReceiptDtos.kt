@@ -2,6 +2,8 @@ package com.nordix.chekly.data.network
 
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptItem
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSearchResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,20 +36,27 @@ internal data class ReceiptItemDto(
     @SerialName("price_rub") val priceRub: Long
 )
 
-internal fun ReceiptsPageDto.toDomain() = ReceiptSearchResponse(
-    receipts = items.map { it.toDomain() },
-    hasAnyInPeriod = hasAnyInPeriod,
-    totalSpentRub = totalSpentRub,
-    nextCursor = nextCursor
-)
+internal fun ReceiptsPageDto.toDomain(): ReceiptSearchResponse {
+    if (totalSpentRub < 0 || nextCursor?.isBlank() == true) {
+        throw ReceiptRequestException(ReceiptRequestError.InvalidData)
+    }
+    return ReceiptSearchResponse(items.map { it.toDomain() }, hasAnyInPeriod, totalSpentRub, nextCursor)
+}
 
-private fun ReceiptDto.toDomain() = Receipt(
-    id = id,
-    shopName = shopName,
-    shopAddress = shopAddress,
-    category = category,
-    dateText = dateText,
-    monthIndex = monthIndex,
-    year = year,
-    items = items.map { ReceiptItem(it.id, it.name, it.quantity, it.priceRub) }
-)
+private fun ReceiptDto.toDomain(): Receipt {
+    if (id.isBlank() || shopName.isBlank() || monthIndex !in 0..11 ||
+        items.any { it.id.isBlank() || it.quantity <= 0 || it.priceRub < 0 }
+    ) {
+        throw ReceiptRequestException(ReceiptRequestError.InvalidData)
+    }
+    return Receipt(
+        id = id,
+        shopName = shopName,
+        shopAddress = shopAddress,
+        category = category,
+        dateText = dateText,
+        monthIndex = monthIndex,
+        year = year,
+        items = items.map { ReceiptItem(it.id, it.name, it.quantity, it.priceRub) }
+    )
+}

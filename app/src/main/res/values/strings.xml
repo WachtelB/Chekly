@@ -46,6 +46,18 @@
     <string name="history_budget_no_limit">Для этой категории лимит не установлен</string>
     <string name="history_budget_exceeded">Лимит превышен</string>
     <string name="history_refresh_limits">Обновить</string>
+    <string name="history_load_more">Загрузить ещё</string>
+    <string name="history_retry_page">Повторить загрузку страницы</string>
+    <string name="history_sign_in_again">Войти снова</string>
+    <string name="history_sign_in">Войти</string>
+    <string name="history_demo_token">Токен учебного сервера</string>
+    <string name="history_error_auth">Войди снова, чтобы загрузить чеки.</string>
+    <string name="history_error_not_found">Запрошенные чеки не найдены.</string>
+    <string name="history_error_conflict">Данные изменились. Попробуй загрузить их снова.</string>
+    <string name="history_error_rate_limit">Слишком много запросов. Повтори попытку чуть позже.</string>
+    <string name="history_error_timeout">Сервер отвечает слишком долго. Попробуй ещё раз.</string>
+    <string name="history_error_connection">Сервер недоступен. Проверь соединение и попробуй ещё раз.</string>
+    <string name="history_error_invalid_data">Не удалось прочитать данные с сервера.</string>
 
     <string name="state_loading">Синхронизация истории чеков…</string>
     <string name="state_error_title">Раздел временно недоступен</string>

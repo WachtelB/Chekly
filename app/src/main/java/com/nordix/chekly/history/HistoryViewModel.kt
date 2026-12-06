@@ -11,12 +11,16 @@ import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.data.ReceiptsDataSource
 import com.nordix.chekly.data.normalizeForSearch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,12 +29,14 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
@@ -44,13 +50,16 @@ private const val KEY_SORT_ORDER = "history_sort_order"
 class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val receiptsDataSource: ReceiptsDataSource,
-    private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository
+    private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository,
+    private val onTokenChanged: (String) -> Unit = {}
 ) : ViewModel() {
 
     private val queryFlow = savedStateHandle.getStateFlow(KEY_QUERY, "")
     private val categoryFlow = savedStateHandle.getStateFlow<String?>(KEY_CATEGORY, null)
     private val sortOrderFlow = savedStateHandle.getStateFlow(KEY_SORT_ORDER, ReceiptSortOrder.BY_DATE_DESC)
     private val retryTrigger = MutableStateFlow(0)
+    private val retryBlocked = MutableStateFlow(false)
+    private val pageRequests = Channel<HistoryUiState>()
 
     private val debouncedQuery = queryFlow
         .map { it.normalizeForSearch() }
@@ -71,7 +80,7 @@ class HistoryViewModel(
         val simulateLimitsError = query == "limit_error" || query == "лимит_ошибка"
         HistorySearchParams(
             period = period,
-            normalizedQuery = if (simulateLimitsError) "" else query,
+            normalizedQuery = query,
             category = category,
             sortOrder = sortOrder,
             simulateLimitsError = simulateLimitsError,
@@ -88,15 +97,30 @@ class HistoryViewModel(
         )
         flow {
             emit(loading)
-            emit(loading.copy(result = loadHistory(params)))
+            retryBlocked.first { !it }
+            val first = loadHistory(params)
+            emit(loading.copy(result = first))
+            if (first !is HistoryListResult.Content) return@flow
+
+            var content: HistoryListResult.Content = first
+            val loadedCursors = mutableSetOf<String>()
+            while (true) {
+                val cursor = content.nextCursor ?: break
+                val request = pageRequests.receive()
+                if (request.result != content || !params.matches(request) || retryBlocked.value) continue
+
+                emit(loading.copy(result = content.copy(nextPage = HistoryNextPage.Loading)))
+                content = loadNextPage(params, content, cursor, loadedCursors)
+                emit(loading.copy(result = content))
+            }
         }.catch { error ->
             if (error !is IOException) throw error
-            emit(loading.copy(result = HistoryListResult.Error("Не удалось загрузить историю")))
+            emit(loading.copy(result = HistoryListResult.Error(handleRequestError(error))))
         }
     }.onStart { emit(currentLoadingState()) }
 
-    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates) { query, state ->
-        state.copy(query = query)
+    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates, retryBlocked) { query, state, blocked ->
+        state.copy(query = query, retryBlocked = blocked)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5.seconds),
@@ -117,7 +141,26 @@ class HistoryViewModel(
     }
 
     fun onRetry() {
-        retryTrigger.update { it + 1 }
+        if (!retryBlocked.value) retryTrigger.update { it + 1 }
+    }
+
+    fun onLoadMore() {
+        val state = uiState.value
+        val content = state.result as? HistoryListResult.Content ?: return
+        if (content.nextCursor != null && content.nextPage != HistoryNextPage.Loading && !retryBlocked.value) {
+            pageRequests.trySend(state)
+        }
+    }
+
+    fun onReauthorize(token: String) {
+        onTokenChanged(token)
+        when (val result = uiState.value.result) {
+            HistoryListResult.Error(ReceiptRequestError.Unauthorized) -> onRetry()
+            is HistoryListResult.Content -> {
+                if (result.nextPage == HistoryNextPage.Error(ReceiptRequestError.Unauthorized)) onLoadMore()
+            }
+            else -> Unit
+        }
     }
 
     fun onResetFilters() {
@@ -138,12 +181,7 @@ class HistoryViewModel(
 
     private suspend fun loadHistory(params: HistorySearchParams): HistoryListResult = supervisorScope {
         val receiptsDeferred = async {
-            receiptsDataSource.searchReceipts(
-                period = params.period,
-                query = params.normalizedQuery,
-                category = params.category,
-                sortOrder = params.sortOrder
-            )
+            loadReceipts(params)
         }
         val limitsDeferred = async {
             budgetLimitsDataSource.loadMonthlyLimits(
@@ -153,7 +191,12 @@ class HistoryViewModel(
             )
         }
 
-        val search = receiptsDeferred.await()
+        val search = try {
+            receiptsDeferred.await()
+        } catch (error: IOException) {
+            limitsDeferred.cancel()
+            throw error
+        }
         val limits = try {
             limitsDeferred.await()
         } catch (_: IOException) {
@@ -162,21 +205,67 @@ class HistoryViewModel(
 
         when {
             !search.hasAnyInPeriod -> HistoryListResult.Empty
-            search.receipts.isEmpty() -> HistoryListResult.EmptySearch(params.normalizedQuery, params.category)
+            search.receipts.isEmpty() -> HistoryListResult.EmptySearch(params.searchQuery, params.category)
             else -> HistoryListResult.Content(
-                receipts = search.receipts,
+                receipts = search.receipts.distinctBy { it.id },
                 totalSpentRub = search.totalSpentRub,
                 limits = limits,
-                limitsError = if (limits == null) "Лимиты бюджета временно недоступны" else null
+                limitsError = if (limits == null) "Лимиты бюджета временно недоступны" else null,
+                nextCursor = search.nextCursor
             )
         }
+    }
+
+    private suspend fun loadNextPage(
+        params: HistorySearchParams,
+        content: HistoryListResult.Content,
+        cursor: String,
+        loadedCursors: MutableSet<String>
+    ): HistoryListResult.Content = try {
+        val page = loadReceipts(params, cursor)
+        if (page.nextCursor?.let { it == cursor || it in loadedCursors } == true) {
+            throw ReceiptRequestException(ReceiptRequestError.InvalidData)
+        }
+        loadedCursors.add(cursor)
+        content.copy(
+            receipts = (content.receipts + page.receipts).distinctBy { it.id },
+            nextCursor = page.nextCursor,
+            nextPage = HistoryNextPage.Idle
+        )
+    } catch (error: IOException) {
+        content.copy(nextPage = HistoryNextPage.Error(handleRequestError(error)))
+    }
+
+    private suspend fun loadReceipts(params: HistorySearchParams, cursor: String? = null) =
+        receiptsDataSource.searchReceipts(
+            period = params.period,
+            query = params.searchQuery,
+            category = params.category,
+            sortOrder = params.sortOrder,
+            cursor = cursor
+        )
+
+    private fun handleRequestError(exception: IOException): ReceiptRequestError {
+        val error = (exception as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+        if (error is ReceiptRequestError.RateLimited && error.retryAfter.isPositive()) {
+            retryBlocked.value = true
+            viewModelScope.launch {
+                delay(error.retryAfter)
+                retryBlocked.value = false
+            }
+        }
+        return error
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                HistoryViewModel(createSavedStateHandle(), application.historyReceipts)
+                HistoryViewModel(
+                    savedStateHandle = createSavedStateHandle(),
+                    receiptsDataSource = application.historyReceipts,
+                    onTokenChanged = application::updateHistoryToken
+                )
             }
         }
     }
