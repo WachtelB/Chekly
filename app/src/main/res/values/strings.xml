@@ -28,9 +28,53 @@
     <string name="a11y_next_month">Следующий месяц</string>
     <string name="a11y_profile">Профиль пользователя</string>
 
-    <string name="state_empty_title">За этот период пока нет чеков</string>
-    <string name="state_empty_subtitle">Добавьте чек или импортируйте покупки</string>
+    <string name="state_empty_title">За %1$s %2$d пока нет чеков</string>    <string name="state_empty_subtitle">Добавьте чек или импортируйте покупки</string>
     <string name="button_add_receipt">Добавить чек</string>
+    <string name="history_title">История покупок</string>
+    <string name="history_search_placeholder">Поиск по магазину или товару…</string>
+    <string name="history_no_matches">По заданным фильтрам чеки не найдены</string>
+    <string name="history_no_matches_query">По запросу «%1$s» чеки не найдены</string>
+    <string name="history_no_matches_category">В категории «%1$s» за этот месяц чеков нет</string>
+    <string name="history_reset_filters">Сбросить поиск и фильтры</string>
+    <string name="history_sort_order">Сортировка: %1$s</string>
+    <string name="history_sort_newest">Сначала новые</string>
+    <string name="history_sort_most_expensive">Сначала дороже</string>
+    <string name="history_sort_least_expensive">Сначала дешевле</string>
+    <string name="history_budget_month">Лимит на месяц</string>
+    <string name="history_budget_category">Лимит для категории «%1$s»</string>
+    <string name="history_budget_spent">Потрачено %1$s ₽ из %2$s ₽</string>
+    <string name="history_budget_no_limit">Для этой категории лимит не установлен</string>
+    <string name="history_budget_exceeded">Лимит превышен</string>
+    <string name="history_refresh_limits">Обновить</string>
+    <string name="history_load_more">Загрузить ещё</string>
+    <string name="history_saved_receipts">Показаны сохранённые чеки</string>
+    <string name="history_cache_stale">Данные могли устареть</string>
+    <string name="history_last_sync">Последнее обновление: %1$s в %2$s</string>
+    <string name="history_refresh">Обновить историю</string>
+    <string name="history_refreshing">Обновление…</string>
+    <string name="history_offline_title">Нет связи с сервером</string>
+    <string name="history_offline_empty">За этот месяц ещё нет сохранённых чеков. Подключись к серверу и повтори загрузку.</string>
+    <string name="history_error_offline">Не удалось подключиться к серверу.</string>
+    <string name="history_sort_save_error">Не удалось сохранить сортировку.</string>
+    <string name="history_retry_page">Повторить загрузку страницы</string>
+    <string name="history_sign_in_again">Войти снова</string>
+    <string name="history_sign_in">Войти</string>
+    <string name="history_demo_token">Токен учебного сервера</string>
+    <string name="history_error_auth">Войди снова, чтобы загрузить чеки.</string>
+    <string name="history_error_not_found">Запрошенные чеки не найдены.</string>
+    <string name="history_error_conflict">Данные изменились. Попробуй загрузить их снова.</string>
+    <string name="history_error_rate_limit">Слишком много запросов. Повтори попытку чуть позже.</string>
+    <string name="history_error_timeout">Сервер отвечает слишком долго. Попробуй ещё раз.</string>
+    <string name="history_error_connection">Сервер недоступен. Проверь соединение и попробуй ещё раз.</string>
+    <string name="history_error_invalid_data">Не удалось прочитать данные с сервера.</string>
+    <string name="receipt_not_found">Чек не найден или был удалён.</string>
+    <string name="receipt_back">Назад к чекам</string>
+    <string name="receipt_conflict">Этот чек уже изменили. Твои правки остались в черновике.</string>
+    <string name="receipt_load_latest">Посмотреть актуальную версию</string>
+    <string name="receipt_latest">Актуальная версия чека</string>
+    <string name="receipt_conflict_hint">Если оставишь черновик, сможешь проверить его и сохранить снова.</string>
+    <string name="receipt_keep_draft">Оставить черновик</string>
+    <string name="receipt_replace_draft">Заменить черновик</string>
 
     <string name="state_loading">Синхронизация истории чеков…</string>
     <string name="state_error_title">Раздел временно недоступен</string>
@@ -39,4 +83,7 @@
 
     <string name="sheet_select_month">Выберите месяц и год</string>
     <string name="button_apply">Применить</string>
+
+    <string name="challenge_note_label">Личная цель / заметка к челленджу</string>
+    <string name="button_retry">Повторить</string>
 </resources>
