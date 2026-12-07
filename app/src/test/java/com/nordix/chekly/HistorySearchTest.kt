@@ -5,13 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.MonthlyBudgetLimits
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptHistorySource
+import com.nordix.chekly.data.ReceiptPage
 import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSearchResponse
 import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.ReceiptsDataSource
 import com.nordix.chekly.data.SelectedPeriod
 import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.toReceiptPage
 import com.nordix.chekly.history.HistoryListResult
 import com.nordix.chekly.history.HistoryNextPage
 import com.nordix.chekly.history.HistoryViewModel
@@ -21,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -81,7 +85,7 @@ class HistorySearchTest {
 
         advance(1_000)
         val publishedContent = history.results.filterIsInstance<HistoryListResult.Content>()
-        assertEquals(listOf("новый"), publishedContent.map { it.receipts.single().shopName })
+        assertEquals(listOf("новый"), publishedContent.map { it.receipts.single().shopName }.distinct())
         assertTrue(history.results.none { it is HistoryListResult.Error })
     }
 
@@ -90,10 +94,12 @@ class HistorySearchTest {
         advance(300)
         assertEquals(listOf(""), history.receipts.startedQueries)
 
-        advance(549)
+        advance(349)
         assertEquals(HistoryListResult.Loading, history.viewModel.uiState.value.result)
 
         advance(1)
+        assertNull(history.content.limits)
+        advance(200)
         val loaded = history.viewModel.uiState.value.result as HistoryListResult.Content
         assertEquals(27_000L, loaded.limits?.totalLimitRub)
         assertNull(loaded.limitsError)
@@ -101,7 +107,7 @@ class HistorySearchTest {
         history.viewModel.onQueryChange("limit_error")
         advance(300)
         assertEquals(listOf("", ""), history.receipts.startedQueries)
-        assertEquals(HistoryListResult.Loading, history.viewModel.uiState.value.result)
+        assertEquals(loaded.receipts, history.content.receipts)
 
         advance(550)
         val partial = history.viewModel.uiState.value.result as HistoryListResult.Content
@@ -109,6 +115,18 @@ class HistorySearchTest {
         assertTrue(partial.receipts.isNotEmpty())
         assertNull(partial.limits)
         assertEquals("Лимиты бюджета временно недоступны", partial.limitsError)
+    }
+
+    @Test
+    fun localReceiptChangesUpdateHistoryWithoutAnotherRequest() = testHistory { history ->
+        advance(850)
+        val original = history.content.receipts.single()
+        val edited = original.copy(shopName = "Мой магазин", version = original.version + 1)
+        history.receipts.local.value = listOf(edited)
+        runCurrent()
+
+        assertEquals(listOf(edited), history.content.receipts)
+        assertEquals(listOf<String?>(null), history.receipts.startedCursors)
     }
 
     @Test
@@ -219,7 +237,8 @@ private class HistoryFixture(testDispatcher: CoroutineDispatcher) {
     val viewModel = HistoryViewModel(SavedStateHandle(), receipts, budget)
 }
 
-private class TestReceiptsDataSource : ReceiptsDataSource {
+private class TestReceiptsDataSource : ReceiptHistorySource {
+    val local = MutableStateFlow<List<Receipt>>(emptyList())
     val startedQueries = mutableListOf<String>()
     val cancelledQueries = mutableListOf<String>()
     val startedCursors = mutableListOf<String?>()
@@ -230,13 +249,15 @@ private class TestReceiptsDataSource : ReceiptsDataSource {
         ReceiptSearchResponse(emptyList(), hasAnyInPeriod = true, totalSpentRub = 0L)
     }
 
-    override suspend fun searchReceipts(
+    override fun observeForPeriod(period: SelectedPeriod) = local
+
+    override suspend fun refreshPage(
         period: SelectedPeriod,
         query: String,
         category: String?,
         sortOrder: ReceiptSortOrder,
         cursor: String?
-    ): ReceiptSearchResponse {
+    ): ReceiptPage {
         startedQueries.add(query)
         startedCursors.add(cursor)
         try {
@@ -246,8 +267,13 @@ private class TestReceiptsDataSource : ReceiptsDataSource {
             cancelledCursors.add(cursor)
             throw error
         }
-        if (cursor != null) return loadPage(cursor)
+        val page = if (cursor == null) firstPage(query) else loadPage(cursor)
+        val updatedIds = page.receipts.map { it.id }.toSet()
+        local.value = local.value.filterNot { it.id in updatedIds } + page.receipts
+        return page.toReceiptPage()
+    }
 
+    private fun firstPage(query: String): ReceiptSearchResponse {
         val original = sampleReceipts.first()
         val receipt = original.copy(shopName = query.ifEmpty { original.shopName })
         return ReceiptSearchResponse(
