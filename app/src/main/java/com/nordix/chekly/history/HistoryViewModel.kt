@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
+import com.nordix.chekly.data.ReceiptCache
 import com.nordix.chekly.data.ReceiptRepository
 import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -51,7 +53,8 @@ class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val receiptsDataSource: ReceiptsDataSource,
     private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository,
-    private val onTokenChanged: (String) -> Unit = {}
+    private val onTokenChanged: (String) -> Unit = {},
+    receiptCache: ReceiptCache? = null
 ) : ViewModel() {
 
     private val queryFlow = savedStateHandle.getStateFlow(KEY_QUERY, "")
@@ -107,7 +110,10 @@ class HistoryViewModel(
             while (true) {
                 val cursor = content.nextCursor ?: break
                 val request = pageRequests.receive()
-                if (request.result != content || !params.matches(request) || retryBlocked.value) continue
+                val requestedPage = request.result as? HistoryListResult.Content
+                if (requestedPage?.nextCursor != cursor || requestedPage.nextPage != content.nextPage ||
+                    !params.matches(request) || retryBlocked.value
+                ) continue
 
                 emit(loading.copy(result = content.copy(nextPage = HistoryNextPage.Loading)))
                 content = loadNextPage(params, content, cursor, loadedCursors)
@@ -119,8 +125,12 @@ class HistoryViewModel(
         }
     }.onStart { emit(currentLoadingState()) }
 
-    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates, retryBlocked) { query, state, blocked ->
-        state.copy(query = query, retryBlocked = blocked)
+    private val savedHistory = ReceiptRepository.selectedPeriod.flatMapLatest { period ->
+        receiptCache?.observeForPeriod(period)?.map { SavedHistory(period, it) } ?: flowOf(null)
+    }
+
+    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates, retryBlocked, savedHistory) { query, state, blocked, saved ->
+        state.copy(query = query, retryBlocked = blocked).withSavedHistory(saved)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5.seconds),
@@ -154,7 +164,12 @@ class HistoryViewModel(
 
     fun onReauthorize(token: String) {
         onTokenChanged(token)
-        when (val result = uiState.value.result) {
+        val state = uiState.value
+        if (state.savedReceipts?.error == ReceiptRequestError.Unauthorized) {
+            onRetry()
+            return
+        }
+        when (val result = state.result) {
             HistoryListResult.Error(ReceiptRequestError.Unauthorized) -> onRetry()
             is HistoryListResult.Content -> {
                 if (result.nextPage == HistoryNextPage.Error(ReceiptRequestError.Unauthorized)) onLoadMore()
@@ -264,7 +279,8 @@ class HistoryViewModel(
                 HistoryViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     receiptsDataSource = application.historyReceipts,
-                    onTokenChanged = application::updateHistoryToken
+                    onTokenChanged = application::updateHistoryToken,
+                    receiptCache = application.historyCache
                 )
             }
         }

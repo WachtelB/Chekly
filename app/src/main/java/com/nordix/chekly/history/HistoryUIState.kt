@@ -51,7 +51,8 @@ data class HistoryUiState(
     val selectedYear: Int = 2026,
     val availableCategories: List<String> = listOf("Продукты", "Транспорт", "Кафе", "Развлечения"),
     val result: HistoryListResult = HistoryListResult.Loading,
-    val retryBlocked: Boolean = false
+    val retryBlocked: Boolean = false,
+    val savedReceipts: SavedReceiptsNotice? = null
 ) {
     val selectedMonth: String
         get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }
@@ -59,6 +60,9 @@ data class HistoryUiState(
     val periodText: String
         get() = "$selectedMonth $selectedYear"
 }
+
+@Immutable
+data class SavedReceiptsNotice(val error: ReceiptRequestError?)
 
 internal data class HistorySearchParams(
     val period: SelectedPeriod,

@@ -1,0 +1,38 @@
+package com.nordix.chekly.history.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.history.SavedReceiptsNotice
+import com.nordix.chekly.ui.theme.CheklyDimens
+
+@Composable
+internal fun SavedReceiptsBanner(
+    notice: SavedReceiptsNotice,
+    retryBlocked: Boolean,
+    onRetry: () -> Unit,
+    onSignIn: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+    ) {
+        Text(stringResource(R.string.history_saved_receipts), style = MaterialTheme.typography.titleSmall)
+        notice.error?.let { error ->
+            val requiresToken = error == ReceiptRequestError.Unauthorized
+            Text(stringResource(error.messageResource()), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = if (requiresToken) onSignIn else onRetry, enabled = !retryBlocked) {
+                Text(stringResource(if (requiresToken) R.string.history_sign_in_again else R.string.button_retry))
+            }
+        }
+    }
+}

@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.IOException
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
 import kotlin.time.Duration.Companion.milliseconds
 
 @Immutable
@@ -92,29 +90,10 @@ object ReceiptRepository : ReceiptDataSource {
             if (category != null && receipt.category != category) continue
             totalSpentRub += receipt.amountRub
 
-            val matchesQuery = normalizedQuery.isEmpty() ||
-                    receipt.shopName.normalizeForSearch().contains(normalizedQuery) ||
-                    receipt.category.normalizeForSearch().contains(normalizedQuery) ||
-                    receipt.shopAddress.normalizeForSearch().contains(normalizedQuery) ||
-                    receipt.items.any { item ->
-                        ensureActive()
-                        item.name.normalizeForSearch().contains(normalizedQuery)
-                    }
-            if (matchesQuery) matchingReceipts.add(receipt)
+            if (receipt.matchesQuery(normalizedQuery)) matchingReceipts.add(receipt)
         }
 
-        val sorted = when (sortOrder) {
-            ReceiptSortOrder.BY_DATE_DESC -> {
-                val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", russianLocale)
-                dateFormat.isLenient = false
-                matchingReceipts.sortedByDescending { receipt ->
-                    dateFormat.parse(receipt.dateText, ParsePosition(0))?.time ?: Long.MIN_VALUE
-                }
-            }
-            ReceiptSortOrder.BY_AMOUNT_DESC -> matchingReceipts.sortedByDescending { it.amountRub }
-            ReceiptSortOrder.BY_AMOUNT_ASC -> matchingReceipts.sortedBy { it.amountRub }
-        }
-        ReceiptSearchResponse(sorted, hasAnyInPeriod, totalSpentRub)
+        ReceiptSearchResponse(matchingReceipts.sortedForHistory(sortOrder), hasAnyInPeriod, totalSpentRub)
     }
 
     override suspend fun loadReceipt(id: String): Receipt =

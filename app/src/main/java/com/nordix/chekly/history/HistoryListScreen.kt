@@ -30,6 +30,7 @@ import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistoryPageFooter
+import com.nordix.chekly.history.components.SavedReceiptsBanner
 import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.history.components.HistoryTokenDialog
 import com.nordix.chekly.history.components.messageResource
@@ -146,6 +147,12 @@ fun HistoryListScreen(
                 )
             }
 
+            state.savedReceipts?.let { saved ->
+                item {
+                    SavedReceiptsBanner(saved, state.retryBlocked, onRetry, { showTokenDialog = true }, itemPadding)
+                }
+            }
+
             when (val result = state.result) {
                 HistoryListResult.Loading -> item { LoadingStateView() }
                 is HistoryListResult.Error -> item {
@@ -169,15 +176,17 @@ fun HistoryListScreen(
                     EmptySearchView(result = result, onResetFilters = onResetFilters)
                 }
                 is HistoryListResult.Content -> {
-                    item {
-                        BudgetLimitsCard(
-                            totalSpentRub = result.totalSpentRub,
-                            limits = result.limits,
-                            limitsError = result.limitsError,
-                            selectedCategory = state.selectedCategory,
-                            onRetry = onRetry,
-                            modifier = itemPadding
-                        )
+                    if (state.savedReceipts == null) {
+                        item {
+                            BudgetLimitsCard(
+                                totalSpentRub = result.totalSpentRub,
+                                limits = result.limits,
+                                limitsError = result.limitsError,
+                                selectedCategory = state.selectedCategory,
+                                onRetry = onRetry,
+                                modifier = itemPadding
+                            )
+                        }
                     }
                     items(items = result.receipts, key = { it.id }) { receipt ->
                         ReceiptCard(

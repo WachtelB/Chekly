@@ -47,6 +47,7 @@
     <string name="history_budget_exceeded">Лимит превышен</string>
     <string name="history_refresh_limits">Обновить</string>
     <string name="history_load_more">Загрузить ещё</string>
+    <string name="history_saved_receipts">Показаны сохранённые чеки</string>
     <string name="history_retry_page">Повторить загрузку страницы</string>
     <string name="history_sign_in_again">Войти снова</string>
     <string name="history_sign_in">Войти</string>

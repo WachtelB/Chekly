@@ -63,7 +63,8 @@ internal fun ReceiptsPageDto.toDomain(): ReceiptSearchResponse {
 
 internal fun ReceiptDto.toDomain(): Receipt {
     if (id.isBlank() || shopName.isBlank() || monthIndex !in 0..11 || version < 1 ||
-        items.any { it.id.isBlank() || it.quantity <= 0 || it.priceRub < 0 }
+        items.any { it.id.isBlank() || it.quantity <= 0 || it.priceRub < 0 } ||
+        items.map { it.id }.toSet().size != items.size
     ) {
         throw ReceiptRequestException(ReceiptRequestError.InvalidData)
     }
