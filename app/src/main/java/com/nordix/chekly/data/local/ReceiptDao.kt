@@ -17,9 +17,14 @@ internal abstract class ReceiptDao {
     @Query("SELECT * FROM receipts WHERE id = :id")
     abstract fun observeReceipt(id: String): Flow<ReceiptWithItems?>
 
-    @Transaction
-    @Query("SELECT * FROM receipts WHERE id IN (:ids)")
-    abstract suspend fun readByIds(ids: List<String>): List<ReceiptWithItems>
+    @Query("SELECT * FROM history_sync WHERE year = :year AND monthIndex = :monthIndex AND category = :category AND sortOrder = :sortOrder")
+    abstract suspend fun readSync(year: Int, monthIndex: Int, category: String, sortOrder: String): HistorySyncEntity?
+
+    @Upsert
+    protected abstract suspend fun writeSync(sync: HistorySyncEntity)
+
+    @Query("UPDATE history_sync SET invalidated = 1 WHERE year = :year AND monthIndex = :monthIndex")
+    protected abstract suspend fun invalidateSync(year: Int, monthIndex: Int)
 
     @Query("SELECT version FROM receipts WHERE id = :id")
     protected abstract suspend fun versionOf(id: String): Long?
@@ -41,5 +46,17 @@ internal abstract class ReceiptDao {
             deleteItems(receipt.id)
             writeItems(items)
         }
+    }
+
+    @Transaction
+    open suspend fun savePage(receipts: List<ReceiptWithItems>, sync: HistorySyncEntity) {
+        saveAll(receipts)
+        writeSync(sync)
+    }
+
+    @Transaction
+    open suspend fun saveEditedReceipt(receipt: ReceiptWithItems) {
+        saveAll(listOf(receipt))
+        invalidateSync(receipt.receipt.year, receipt.receipt.monthIndex)
     }
 }

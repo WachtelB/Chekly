@@ -27,6 +27,9 @@ internal fun SavedReceiptsBanner(
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
     ) {
         Text(stringResource(R.string.history_saved_receipts), style = MaterialTheme.typography.titleSmall)
+        if (notice.stale) {
+            Text(stringResource(R.string.history_cache_stale), style = MaterialTheme.typography.bodySmall)
+        }
         notice.error?.let { error ->
             val requiresToken = error == ReceiptRequestError.Unauthorized
             Text(stringResource(error.messageResource()), style = MaterialTheme.typography.bodySmall)

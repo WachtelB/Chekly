@@ -59,6 +59,7 @@ internal fun ReceiptRequestError.messageResource(): Int = when (this) {
     ReceiptRequestError.Conflict -> R.string.history_error_conflict
     is ReceiptRequestError.RateLimited -> R.string.history_error_rate_limit
     ReceiptRequestError.Timeout -> R.string.history_error_timeout
+    ReceiptRequestError.Offline -> R.string.history_error_offline
     ReceiptRequestError.Unavailable -> R.string.history_error_connection
     ReceiptRequestError.InvalidData -> R.string.history_error_invalid_data
 }

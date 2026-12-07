@@ -24,6 +24,7 @@ sealed interface HistoryListResult {
     ) : HistoryListResult
 
     data object Empty : HistoryListResult
+    data object Offline : HistoryListResult
 
     @Immutable
     data class EmptySearch(
@@ -52,7 +53,10 @@ data class HistoryUiState(
     val availableCategories: List<String> = listOf("Продукты", "Транспорт", "Кафе", "Развлечения"),
     val result: HistoryListResult = HistoryListResult.Loading,
     val retryBlocked: Boolean = false,
-    val savedReceipts: SavedReceiptsNotice? = null
+    val savedReceipts: SavedReceiptsNotice? = null,
+    val lastSyncedAtMillis: Long? = null,
+    val refreshing: Boolean = false,
+    val sortSaveFailed: Boolean = false
 ) {
     val selectedMonth: String
         get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }
@@ -62,17 +66,17 @@ data class HistoryUiState(
 }
 
 @Immutable
-data class SavedReceiptsNotice(val error: ReceiptRequestError?)
+data class SavedReceiptsNotice(val error: ReceiptRequestError?, val stale: Boolean)
 
 internal data class HistorySearchParams(
     val period: SelectedPeriod,
     val normalizedQuery: String,
     val category: String?,
     val sortOrder: ReceiptSortOrder,
-    val simulateLimitsError: Boolean,
-    val retryTick: Int
+    val simulateLimitsError: Boolean
 ) {
     val searchQuery: String get() = if (simulateLimitsError) "" else normalizedQuery
+    val canUseCachedPage: Boolean get() = normalizedQuery.isEmpty()
 
     fun matches(state: HistoryUiState): Boolean =
         state.query.normalizeForSearch() == normalizedQuery &&

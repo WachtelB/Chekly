@@ -48,6 +48,14 @@
     <string name="history_refresh_limits">Обновить</string>
     <string name="history_load_more">Загрузить ещё</string>
     <string name="history_saved_receipts">Показаны сохранённые чеки</string>
+    <string name="history_cache_stale">Данные могли устареть</string>
+    <string name="history_last_sync">Последнее обновление: %1$s в %2$s</string>
+    <string name="history_refresh">Обновить историю</string>
+    <string name="history_refreshing">Обновление…</string>
+    <string name="history_offline_title">Нет связи с сервером</string>
+    <string name="history_offline_empty">За этот месяц ещё нет сохранённых чеков. Подключись к серверу и повтори загрузку.</string>
+    <string name="history_error_offline">Не удалось подключиться к серверу.</string>
+    <string name="history_sort_save_error">Не удалось сохранить сортировку.</string>
     <string name="history_retry_page">Повторить загрузку страницы</string>
     <string name="history_sign_in_again">Войти снова</string>
     <string name="history_sign_in">Войти</string>

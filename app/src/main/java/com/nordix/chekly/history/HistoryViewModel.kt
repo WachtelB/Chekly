@@ -10,23 +10,25 @@ import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
-import com.nordix.chekly.data.ReceiptCache
+import com.nordix.chekly.data.HistorySync
+import com.nordix.chekly.data.ReceiptHistorySource
 import com.nordix.chekly.data.ReceiptRepository
 import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.ReceiptsDataSource
+import com.nordix.chekly.data.local.HistoryPreferences
 import com.nordix.chekly.data.normalizeForSearch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,9 +37,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import java.io.IOException
@@ -51,16 +53,20 @@ private const val KEY_SORT_ORDER = "history_sort_order"
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receiptsDataSource: ReceiptsDataSource,
+    private val receipts: ReceiptHistorySource,
     private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository,
     private val onTokenChanged: (String) -> Unit = {},
-    receiptCache: ReceiptCache? = null
+    private val preferences: HistoryPreferences? = null,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val networkAvailable: Flow<Boolean> = flowOf(true)
 ) : ViewModel() {
 
     private val queryFlow = savedStateHandle.getStateFlow(KEY_QUERY, "")
     private val categoryFlow = savedStateHandle.getStateFlow<String?>(KEY_CATEGORY, null)
-    private val sortOrderFlow = savedStateHandle.getStateFlow(KEY_SORT_ORDER, ReceiptSortOrder.BY_DATE_DESC)
-    private val retryTrigger = MutableStateFlow(0)
+    private val savedSortOrder = savedStateHandle.getStateFlow(KEY_SORT_ORDER, ReceiptSortOrder.BY_DATE_DESC)
+    private val sortOrderFlow = preferences?.sortOrder ?: savedSortOrder
+    private val sortSaveFailed = MutableStateFlow(false)
+    private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val retryBlocked = MutableStateFlow(false)
     private val pageRequests = Channel<HistoryUiState>()
 
@@ -77,60 +83,30 @@ class HistoryViewModel(
         periods,
         debouncedQuery,
         categoryFlow,
-        sortOrderFlow,
-        retryTrigger
-    ) { period, query, category, sortOrder, retryTick ->
+        sortOrderFlow
+    ) { period, query, category, sortOrder ->
         val simulateLimitsError = query == "limit_error" || query == "лимит_ошибка"
         HistorySearchParams(
             period = period,
             normalizedQuery = query,
             category = category,
             sortOrder = sortOrder,
-            simulateLimitsError = simulateLimitsError,
-            retryTick = retryTick
+            simulateLimitsError = simulateLimitsError
         )
     }
 
     private val searchStates = searchParams.flatMapLatest { params ->
-        val loading = HistoryUiState(
-            selectedCategory = params.category,
-            sortOrder = params.sortOrder,
-            selectedMonthIndex = params.period.monthIndex,
-            selectedYear = params.period.year
-        )
-        flow {
-            emit(loading)
-            retryBlocked.first { !it }
-            val first = loadHistory(params)
-            emit(loading.copy(result = first))
-            if (first !is HistoryListResult.Content) return@flow
-
-            var content: HistoryListResult.Content = first
-            val loadedCursors = mutableSetOf<String>()
-            while (true) {
-                val cursor = content.nextCursor ?: break
-                val request = pageRequests.receive()
-                val requestedPage = request.result as? HistoryListResult.Content
-                if (requestedPage?.nextCursor != cursor || requestedPage.nextPage != content.nextPage ||
-                    !params.matches(request) || retryBlocked.value
-                ) continue
-
-                emit(loading.copy(result = content.copy(nextPage = HistoryNextPage.Loading)))
-                content = loadNextPage(params, content, cursor, loadedCursors)
-                emit(loading.copy(result = content))
-            }
-        }.catch { error ->
-            if (error !is IOException) throw error
-            emit(loading.copy(result = HistoryListResult.Error(handleRequestError(error))))
+        val refreshes = merge(receipts.automaticHistoryRefreshes(params, now), refreshRequests.map { true })
+        val refreshStates = networkAvailable.flatMapLatest { online ->
+            if (online) refreshes.flatMapLatest { refreshHistory(params, it) } else receipts.offlineHistory(params)
+        }
+        combine(receipts.observeForPeriod(params.period), refreshStates) { local, refresh ->
+            params.toUiState(local, refresh, now())
         }
     }.onStart { emit(currentLoadingState()) }
 
-    private val savedHistory = ReceiptRepository.selectedPeriod.flatMapLatest { period ->
-        receiptCache?.observeForPeriod(period)?.map { SavedHistory(period, it) } ?: flowOf(null)
-    }
-
-    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates, retryBlocked, savedHistory) { query, state, blocked, saved ->
-        state.copy(query = query, retryBlocked = blocked).withSavedHistory(saved)
+    val uiState: StateFlow<HistoryUiState> = combine(queryFlow, searchStates, retryBlocked, sortSaveFailed) { query, state, blocked, sortFailed ->
+        state.copy(query = query, retryBlocked = blocked, sortSaveFailed = sortFailed)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5.seconds),
@@ -147,11 +123,22 @@ class HistoryViewModel(
     }
 
     fun onSortOrderChange(sortOrder: ReceiptSortOrder) {
-        savedStateHandle[KEY_SORT_ORDER] = sortOrder
+        if (preferences == null) {
+            savedStateHandle[KEY_SORT_ORDER] = sortOrder
+            return
+        }
+        viewModelScope.launch {
+            sortSaveFailed.value = try {
+                preferences.saveSortOrder(sortOrder)
+                false
+            } catch (_: IOException) {
+                true
+            }
+        }
     }
 
     fun onRetry() {
-        if (!retryBlocked.value) retryTrigger.update { it + 1 }
+        if (!retryBlocked.value && !uiState.value.refreshing) refreshRequests.tryEmit(Unit)
     }
 
     fun onLoadMore() {
@@ -188,15 +175,43 @@ class HistoryViewModel(
         return HistoryUiState(
             query = queryFlow.value,
             selectedCategory = categoryFlow.value,
-            sortOrder = sortOrderFlow.value,
+            sortOrder = savedSortOrder.value,
             selectedMonthIndex = period.monthIndex,
-            selectedYear = period.year
+            selectedYear = period.year,
+            refreshing = true
         )
     }
 
-    private suspend fun loadHistory(params: HistorySearchParams): HistoryListResult = supervisorScope {
+    private fun refreshHistory(params: HistorySearchParams, force: Boolean) = flow<HistoryRefreshState> {
+        val lastSync = receipts.readSync(params.period, params.category, params.sortOrder)
+        val fresh = params.canUseCachedPage && lastSync.freshForMillis(now()) > 0L
+        emit(HistoryRefreshState.Loading(lastSync))
+        retryBlocked.first { !it }
+        var refresh = try {
+            loadHistory(params, lastSync.takeIf { fresh && !force })
+        } catch (error: IOException) {
+            emit(HistoryRefreshState.Failed(handleRequestError(error), lastSync))
+            return@flow
+        }
+        emit(refresh)
+        val loadedCursors = mutableSetOf<String>()
+        while (true) {
+            val cursor = refresh.page.nextCursor ?: break
+            val request = pageRequests.receive()
+            val requestedPage = request.result as? HistoryListResult.Content
+            if (requestedPage?.nextCursor != cursor || requestedPage.nextPage != refresh.nextPage ||
+                !params.matches(request) || retryBlocked.value
+            ) continue
+
+            emit(refresh.copy(nextPage = HistoryNextPage.Loading))
+            refresh = loadNextPage(params, refresh, cursor, loadedCursors)
+            emit(refresh)
+        }
+    }
+
+    private suspend fun loadHistory(params: HistorySearchParams, cached: HistorySync?): HistoryRefreshState.Ready = supervisorScope {
         val receiptsDeferred = async {
-            loadReceipts(params)
+            cached?.page ?: loadReceipts(params)
         }
         val limitsDeferred = async {
             budgetLimitsDataSource.loadMonthlyLimits(
@@ -218,41 +233,35 @@ class HistoryViewModel(
             null
         }
 
-        when {
-            !search.hasAnyInPeriod -> HistoryListResult.Empty
-            search.receipts.isEmpty() -> HistoryListResult.EmptySearch(params.searchQuery, params.category)
-            else -> HistoryListResult.Content(
-                receipts = search.receipts.distinctBy { it.id },
-                totalSpentRub = search.totalSpentRub,
-                limits = limits,
-                limitsError = if (limits == null) "Лимиты бюджета временно недоступны" else null,
-                nextCursor = search.nextCursor
-            )
+        val syncedAt = cached?.syncedAtMillis ?: if (params.canUseCachedPage) {
+            receipts.readSync(params.period, params.category, params.sortOrder)?.syncedAtMillis
+        } else {
+            now()
         }
+        HistoryRefreshState.Ready(search, limits, syncedAt)
     }
 
     private suspend fun loadNextPage(
         params: HistorySearchParams,
-        content: HistoryListResult.Content,
+        refresh: HistoryRefreshState.Ready,
         cursor: String,
         loadedCursors: MutableSet<String>
-    ): HistoryListResult.Content = try {
+    ): HistoryRefreshState.Ready = try {
         val page = loadReceipts(params, cursor)
         if (page.nextCursor?.let { it == cursor || it in loadedCursors } == true) {
             throw ReceiptRequestException(ReceiptRequestError.InvalidData)
         }
         loadedCursors.add(cursor)
-        content.copy(
-            receipts = (content.receipts + page.receipts).distinctBy { it.id },
-            nextCursor = page.nextCursor,
+        refresh.copy(
+            page = refresh.page.copy(nextCursor = page.nextCursor),
             nextPage = HistoryNextPage.Idle
         )
     } catch (error: IOException) {
-        content.copy(nextPage = HistoryNextPage.Error(handleRequestError(error)))
+        refresh.copy(nextPage = HistoryNextPage.Error(handleRequestError(error)))
     }
 
     private suspend fun loadReceipts(params: HistorySearchParams, cursor: String? = null) =
-        receiptsDataSource.searchReceipts(
+        receipts.refreshPage(
             period = params.period,
             query = params.searchQuery,
             category = params.category,
@@ -278,9 +287,10 @@ class HistoryViewModel(
                 val application = this[APPLICATION_KEY] as CheklyApplication
                 HistoryViewModel(
                     savedStateHandle = createSavedStateHandle(),
-                    receiptsDataSource = application.historyReceipts,
+                    receipts = application.historyReceipts,
                     onTokenChanged = application::updateHistoryToken,
-                    receiptCache = application.historyCache
+                    preferences = application.historyPreferences,
+                    networkAvailable = application.historyOnline
                 )
             }
         }

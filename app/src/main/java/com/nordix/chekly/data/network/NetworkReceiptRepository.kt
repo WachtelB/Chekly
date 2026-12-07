@@ -101,15 +101,13 @@ internal class NetworkReceiptRepository(
             is ReceiptRequestException -> failure.error
             is ContentConvertException, is NoTransformationFoundException -> ReceiptRequestError.InvalidData
             is HttpRequestTimeoutException, is SocketTimeoutException -> ReceiptRequestError.Timeout
-            is IOException -> ReceiptRequestError.Unavailable
+            is IOException -> ReceiptRequestError.Offline
             else -> throw failure
         }
         when (error) {
             ReceiptRequestError.InvalidData -> logRequest("$operation → INVALID_DATA")
             ReceiptRequestError.Timeout -> logRequest("$operation → TIMEOUT")
-            ReceiptRequestError.Unavailable -> if (failure !is ReceiptRequestException) {
-                logRequest("$operation → CONNECTION_ERROR")
-            }
+            ReceiptRequestError.Offline -> logRequest("$operation → CONNECTION_ERROR")
             else -> Unit
         }
         throw ReceiptRequestException(error)

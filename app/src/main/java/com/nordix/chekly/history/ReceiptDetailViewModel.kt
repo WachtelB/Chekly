@@ -6,27 +6,27 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nordix.chekly.CheklyApplication
+import com.nordix.chekly.data.HistoryReceiptRepository
 import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptCache
-import com.nordix.chekly.data.ReceiptDetailsDataSource
 import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
 internal sealed interface ReceiptDetailState {
     data object Loading : ReceiptDetailState
-    data class Content(val receipt: Receipt) : ReceiptDetailState
+    data class Content(val receipt: Receipt, val stale: Boolean = false) : ReceiptDetailState
     data class Error(val error: ReceiptRequestError) : ReceiptDetailState
 }
 
 internal class ReceiptDetailViewModel(
-    private val receipts: ReceiptDetailsDataSource,
-    private val onTokenChanged: (String) -> Unit = {},
-    private val receiptCache: ReceiptCache? = null
+    private val receipts: HistoryReceiptRepository,
+    private val onTokenChanged: (String) -> Unit = {}
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReceiptDetailState>(ReceiptDetailState.Loading)
     val state = _state.asStateFlow()
@@ -36,18 +36,23 @@ internal class ReceiptDetailViewModel(
         loadJob?.cancel()
         _state.value = ReceiptDetailState.Loading
         loadJob = viewModelScope.launch {
-            val saved = receiptCache?.observeReceipt(id)?.first()
-            if (saved != null) _state.value = ReceiptDetailState.Content(saved)
-            _state.value = try {
-                ReceiptDetailState.Content(receipts.loadReceipt(id))
-            } catch (failure: ReceiptRequestException) {
-                if (saved != null && (failure.error == ReceiptRequestError.Unavailable || failure.error == ReceiptRequestError.Timeout)) {
-                    ReceiptDetailState.Content(saved)
-                } else {
-                    ReceiptDetailState.Error(failure.error)
+            combine(receipts.observeReceipt(id), refreshError(id)) { receipt, error ->
+                when {
+                    receipt != null && error != ReceiptRequestError.Unauthorized &&
+                        error != ReceiptRequestError.NotFound -> ReceiptDetailState.Content(receipt, stale = error != null)
+                    error != null -> ReceiptDetailState.Error(error)
+                    else -> ReceiptDetailState.Loading
                 }
-            }
+            }.collect { _state.value = it }
         }
+    }
+
+    private fun refreshError(id: String) = flow<ReceiptRequestError?> {
+        emit(null)
+        receipts.refreshReceipt(id)
+    }.catch { failure ->
+        if (failure !is ReceiptRequestException) throw failure
+        emit(failure.error)
     }
 
     fun updateToken(token: String) = onTokenChanged(token)
@@ -56,7 +61,7 @@ internal class ReceiptDetailViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                ReceiptDetailViewModel(application.historyReceipts, application::updateHistoryToken, application.historyCache)
+                ReceiptDetailViewModel(application.historyReceipts, application::updateHistoryToken)
             }
         }
     }

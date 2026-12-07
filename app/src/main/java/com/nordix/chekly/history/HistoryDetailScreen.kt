@@ -24,10 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nordix.chekly.R
 import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRepository
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -41,9 +42,7 @@ fun ReceiptDetailScreenContainer(
     modifier: Modifier = Modifier
 ) {
     val viewModel: ReceiptDetailViewModel = viewModel(key = "detail_$receiptId", factory = ReceiptDetailViewModel.Factory)
-    val receipts by ReceiptRepository.receipts.collectAsStateWithLifecycle()
-    val savedVersion = receipts.find { it.id == receiptId }?.version
-    LaunchedEffect(receiptId, savedVersion) {
+    LaunchedEffect(receiptId) {
         viewModel.load(receiptId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -52,6 +51,7 @@ fun ReceiptDetailScreenContainer(
         ReceiptDetailState.Loading -> LoadingStateView(modifier)
         is ReceiptDetailState.Content -> ReceiptDetailScreen(
             receipt = result.receipt,
+            stale = result.stale,
             allowEdit = allowEdit,
             onEditClick = { onEditClick(receiptId) },
             onBackClick = onBackClick,
@@ -70,6 +70,7 @@ fun ReceiptDetailScreenContainer(
 @Composable
 private fun ReceiptDetailScreen(
     receipt: Receipt,
+    stale: Boolean,
     allowEdit: Boolean,
     onEditClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -105,6 +106,10 @@ private fun ReceiptDetailScreen(
                     )
                 }
             }
+        }
+
+        if (stale) {
+            Text(stringResource(R.string.history_cache_stale), style = MaterialTheme.typography.bodyMedium)
         }
 
         Card(

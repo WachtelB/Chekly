@@ -1,0 +1,76 @@
+package com.nordix.chekly.history
+
+import com.nordix.chekly.data.MonthlyBudgetLimits
+import com.nordix.chekly.data.HistorySync
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptPage
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.matchesQuery
+import com.nordix.chekly.data.sortedForHistory
+
+internal sealed interface HistoryRefreshState {
+    data class Loading(val sync: HistorySync?) : HistoryRefreshState
+
+    data class Ready(
+        val page: ReceiptPage,
+        val limits: MonthlyBudgetLimits?,
+        val syncedAtMillis: Long?,
+        val nextPage: HistoryNextPage = HistoryNextPage.Idle
+    ) : HistoryRefreshState
+
+    data class Failed(val error: ReceiptRequestError, val lastSync: HistorySync?) : HistoryRefreshState
+}
+
+internal suspend fun HistorySearchParams.toUiState(
+    receipts: List<Receipt>,
+    refresh: HistoryRefreshState,
+    now: Long
+): HistoryUiState {
+    val lastSync = when (refresh) {
+        is HistoryRefreshState.Loading -> refresh.sync?.syncedAtMillis
+        is HistoryRefreshState.Ready -> refresh.syncedAtMillis
+        is HistoryRefreshState.Failed -> refresh.lastSync?.syncedAtMillis
+    }
+    val state = HistoryUiState(
+        selectedCategory = category,
+        sortOrder = sortOrder,
+        selectedMonthIndex = period.monthIndex,
+        selectedYear = period.year,
+        lastSyncedAtMillis = lastSync,
+        refreshing = refresh is HistoryRefreshState.Loading
+    )
+    val ready = refresh as? HistoryRefreshState.Ready
+    val failure = refresh as? HistoryRefreshState.Failed
+    if (receipts.isEmpty() && ready == null) {
+        val result = when (val error = failure?.error) {
+            null -> HistoryListResult.Loading
+            ReceiptRequestError.Offline -> HistoryListResult.Offline
+            else -> HistoryListResult.Error(error)
+        }
+        return state.copy(result = result)
+    }
+
+    val categoryReceipts = receipts.filter { category == null || it.category == category }
+    val matching = categoryReceipts.filter { it.matchesQuery(searchQuery) }.sortedForHistory(sortOrder)
+    if (refresh is HistoryRefreshState.Loading && matching.isEmpty()) return state
+
+    val nextCursor = ready?.page?.nextCursor
+    val result = when {
+        matching.isNotEmpty() || nextCursor != null -> HistoryListResult.Content(
+            receipts = matching,
+            totalSpentRub = ready?.page?.totalSpentRub ?: categoryReceipts.sumOf { it.amountRub },
+            limits = ready?.limits,
+            limitsError = if (ready != null && ready.limits == null) "Лимиты бюджета временно недоступны" else null,
+            nextCursor = nextCursor,
+            nextPage = ready?.nextPage ?: HistoryNextPage.Idle
+        )
+        receipts.isEmpty() && ready?.page?.hasAnyInPeriod != true -> HistoryListResult.Empty
+        else -> HistoryListResult.EmptySearch(searchQuery, category)
+    }
+    val notice = when (refresh) {
+        is HistoryRefreshState.Loading -> SavedReceiptsNotice(null, refresh.sync.freshForMillis(now) == 0L)
+        is HistoryRefreshState.Failed -> SavedReceiptsNotice(refresh.error, stale = true)
+        is HistoryRefreshState.Ready -> null
+    }
+    return state.copy(result = result, savedReceipts = notice)
+}

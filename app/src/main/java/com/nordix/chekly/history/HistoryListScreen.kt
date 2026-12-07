@@ -30,6 +30,7 @@ import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistoryPageFooter
+import com.nordix.chekly.history.components.HistoryRefreshControls
 import com.nordix.chekly.history.components.SavedReceiptsBanner
 import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.history.components.HistoryTokenDialog
@@ -147,6 +148,8 @@ fun HistoryListScreen(
                 )
             }
 
+            item { HistoryRefreshControls(state, onRetry, itemPadding) }
+
             state.savedReceipts?.let { saved ->
                 item {
                     SavedReceiptsBanner(saved, state.retryBlocked, onRetry, { showTokenDialog = true }, itemPadding)
@@ -155,6 +158,14 @@ fun HistoryListScreen(
 
             when (val result = state.result) {
                 HistoryListResult.Loading -> item { LoadingStateView() }
+                HistoryListResult.Offline -> item {
+                    ErrorStateView(
+                        title = stringResource(R.string.history_offline_title),
+                        message = stringResource(R.string.history_offline_empty),
+                        buttonText = stringResource(R.string.button_retry),
+                        onRetryClick = onRetry
+                    )
+                }
                 is HistoryListResult.Error -> item {
                     val requiresToken = result.error == ReceiptRequestError.Unauthorized
                     ErrorStateView(

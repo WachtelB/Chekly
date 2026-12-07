@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -48,7 +49,7 @@ data class Receipt(
         get() = items.sumOf { it.totalRub }
 }
 
-object ReceiptRepository : ReceiptDataSource {
+object ReceiptRepository : ReceiptDataSource, HistoryReceiptRepository {
     private val _receipts = MutableStateFlow(sampleReceipts)
     val receipts: StateFlow<List<Receipt>> = _receipts.asStateFlow()
 
@@ -61,6 +62,24 @@ object ReceiptRepository : ReceiptDataSource {
 
     fun getReceiptById(id: String): Receipt? {
         return _receipts.value.find { it.id == id }
+    }
+
+    override fun observeForPeriod(period: SelectedPeriod) = receipts.map { list ->
+        list.filter { it.monthIndex == period.monthIndex && it.year == period.year }
+    }
+
+    override fun observeReceipt(id: String) = receipts.map { list -> list.find { it.id == id } }
+
+    override suspend fun refreshPage(
+        period: SelectedPeriod,
+        query: String,
+        category: String?,
+        sortOrder: ReceiptSortOrder,
+        cursor: String?
+    ) = searchReceipts(period, query, category, sortOrder, cursor).toReceiptPage()
+
+    override suspend fun refreshReceipt(id: String) {
+        loadReceipt(id)
     }
 
     override suspend fun searchReceipts(
