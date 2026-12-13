@@ -19,10 +19,93 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReceiptEditViewModelTest {
+    @Test
+    fun changingOnlyThePhotoKeepsTheServerVersion() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val receipts = TestReceipts()
+        val uri = "content://photos/new"
+        var photo: String? = "file:///receipt-original"
+        val editor = ReceiptEditViewModel(
+            SavedStateHandle(),
+            receipts,
+            findPhoto = { photo },
+            savePhoto = { _, value -> photo = value }
+        )
+
+        try {
+            editor.openReceipt(receipts.current.id)
+            runCurrent()
+            editor.onPhotoChange(uri)
+            assertTrue((editor.uiState.value as ReceiptEditUiState.Ready).hasUnsavedChanges)
+            assertEquals("file:///receipt-original", photo)
+            editor.discardDraft()
+            editor.loadReceipt(receipts.current.id)
+            runCurrent()
+            assertEquals("file:///receipt-original", (editor.uiState.value as ReceiptEditUiState.Ready).photoUri)
+            editor.onPhotoChange(uri)
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(uri, photo)
+
+            editor.onPhotoChange(null)
+            editor.saveReceipt { }
+            runCurrent()
+            assertNull(photo)
+            assertTrue(receipts.attemptedVersions.isEmpty())
+        } finally {
+            editor.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun retryAfterPhotoFailureDoesNotSendTheReceiptAgain() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val receipts = TestReceipts()
+        val uri = "content://photos/new"
+        var photo: String? = null
+        var fail = true
+        val editor = ReceiptEditViewModel(
+            SavedStateHandle(),
+            receipts,
+            findPhoto = { photo },
+            savePhoto = { _, value ->
+                if (fail) throw IOException()
+                photo = value
+            }
+        )
+
+        try {
+            editor.openReceipt(receipts.current.id)
+            runCurrent()
+            editor.onShopNameChange("Обновлённый магазин")
+            editor.onPhotoChange(uri)
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(ReceiptSaveState.PhotoFailed, (editor.uiState.value as ReceiptEditUiState.Ready).save)
+            assertEquals("Обновлённый магазин", receipts.current.shopName)
+            assertNull(photo)
+
+            fail = false
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(uri, photo)
+            assertEquals(listOf(1L), receipts.attemptedVersions)
+        } finally {
+            editor.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun conflictPreservesDraftAndRequiresExplicitRetryWithCurrentVersion() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))

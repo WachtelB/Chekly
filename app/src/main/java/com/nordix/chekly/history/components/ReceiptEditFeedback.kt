@@ -32,6 +32,10 @@ internal fun ReceiptEditFeedback(state: ReceiptSaveState, viewModel: ReceiptEdit
     when (state) {
         ReceiptSaveState.Idle -> Unit
         ReceiptSaveState.Saving, ReceiptSaveState.LoadingLatest -> LinearProgressIndicator()
+        ReceiptSaveState.PhotoFailed -> Text(
+            stringResource(R.string.receipt_photo_edit_error),
+            color = MaterialTheme.colorScheme.error
+        )
         is ReceiptSaveState.InvalidInput -> Text(state.message, color = MaterialTheme.colorScheme.error)
         is ReceiptSaveState.Failed -> {
             Text(stringResource(state.error.editMessageResource()), color = MaterialTheme.colorScheme.error)

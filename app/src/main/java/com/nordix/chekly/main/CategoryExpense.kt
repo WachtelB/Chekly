@@ -3,6 +3,7 @@ package com.nordix.chekly.main
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.ui.theme.CategoryColors
 
 @Immutable
@@ -12,17 +13,17 @@ data class CategoryExpense(
     val color: Color
 )
 
-fun colorForCategory(category: String): Color = when (category) {
-    "Продукты" -> CategoryColors.Groceries
-    "Транспорт" -> CategoryColors.Transport
-    "Кафе" -> CategoryColors.Cafes
-    "Развлечения" -> CategoryColors.Entertainment
-    else -> CategoryColors.Groceries
+fun colorForCategory(category: String): Color = when (ReceiptCategory.forReceipt(category)) {
+    ReceiptCategory.GROCERIES -> CategoryColors.Groceries
+    ReceiptCategory.TRANSPORT -> CategoryColors.Transport
+    ReceiptCategory.CAFES -> CategoryColors.Cafes
+    ReceiptCategory.ENTERTAINMENT -> CategoryColors.Entertainment
+    ReceiptCategory.OTHER -> CategoryColors.Other
 }
 
 fun calculateCategoryExpenses(receipts: List<Receipt>): List<CategoryExpense> {
     return receipts
-        .groupBy { it.category }
+        .groupBy { ReceiptCategory.forReceipt(it.category).storedName }
         .map { (categoryName, items) ->
             CategoryExpense(
                 name = categoryName,

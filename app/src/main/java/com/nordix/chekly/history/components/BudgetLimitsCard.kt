@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
 import com.nordix.chekly.data.MonthlyBudgetLimits
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 
@@ -55,7 +56,7 @@ internal fun BudgetLimitsCard(
     val limitRub = if (selectedCategory == null) {
         limits.totalLimitRub
     } else {
-        limits.byCategory[selectedCategory]
+        ReceiptCategory.fromStoredName(selectedCategory)?.let { limits.byCategory[it] }
     }
     val title = if (selectedCategory == null) {
         stringResource(R.string.history_budget_month)

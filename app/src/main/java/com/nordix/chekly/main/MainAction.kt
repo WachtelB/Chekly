@@ -11,6 +11,8 @@ sealed interface MainAction {
     data object SeeAllClick : MainAction
     data object AddReceiptClick : MainAction
     data object ProfileClick : MainAction
+    data class Reauthorize(val token: String) : MainAction
+    data class ReceiptAdded(val monthIndex: Int, val year: Int) : MainAction
     data object Retry : MainAction
     data object MessageShown : MainAction
 }

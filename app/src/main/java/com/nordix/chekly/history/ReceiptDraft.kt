@@ -1,0 +1,28 @@
+package com.nordix.chekly.history
+
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
+import com.nordix.chekly.data.Receipt
+
+@Immutable
+@Serializable
+internal data class ReceiptDraft(
+    val id: String,
+    val shopName: String,
+    val shopAddress: String,
+    val category: String,
+    val items: List<EditableReceiptItem>,
+    val version: Long,
+    val photoChange: ReceiptPhotoChange = ReceiptPhotoChange.Unchanged
+) {
+    val totalAmountRub: Long get() = items.sumOf { it.subtotalRub }
+}
+
+internal fun Receipt.toDraft() = ReceiptDraft(
+    id = id,
+    shopName = shopName,
+    shopAddress = shopAddress,
+    category = category,
+    items = items.map { EditableReceiptItem(it.id, it.name, it.quantity.toString(), it.priceRub.toString()) },
+    version = version
+)

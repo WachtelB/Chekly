@@ -5,8 +5,7 @@ import com.nordix.chekly.data.MonthlyBudgetLimits
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.normalizeForSearch
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.main.components.allMonths
 
 @Immutable
@@ -49,7 +48,7 @@ data class HistoryUiState(
     val sortOrder: ReceiptSortOrder = ReceiptSortOrder.BY_DATE_DESC,
     val selectedMonthIndex: Int = 9,
     val selectedYear: Int = 2026,
-    val availableCategories: List<String> = listOf("Продукты", "Транспорт", "Кафе", "Развлечения"),
+    val availableCategories: List<String> = ReceiptCategory.entries.map { it.storedName },
     val result: HistoryListResult = HistoryListResult.Loading,
     val retryBlocked: Boolean = false
 ) {
@@ -58,20 +57,4 @@ data class HistoryUiState(
 
     val periodText: String
         get() = "$selectedMonth $selectedYear"
-}
-
-internal data class HistorySearchParams(
-    val period: SelectedPeriod,
-    val normalizedQuery: String,
-    val category: String?,
-    val sortOrder: ReceiptSortOrder,
-    val simulateLimitsError: Boolean,
-    val retryTick: Int
-) {
-    val searchQuery: String get() = if (simulateLimitsError) "" else normalizedQuery
-
-    fun matches(state: HistoryUiState): Boolean =
-        state.query.normalizeForSearch() == normalizedQuery &&
-            state.selectedMonthIndex == period.monthIndex && state.selectedYear == period.year &&
-            state.selectedCategory == category && state.sortOrder == sortOrder
 }

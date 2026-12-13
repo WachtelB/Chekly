@@ -6,20 +6,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nordix.chekly.CheklyApplication
-import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptDetailsDataSource
-import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-internal sealed interface ReceiptDetailState {
-    data object Loading : ReceiptDetailState
-    data class Content(val receipt: Receipt) : ReceiptDetailState
-    data class Error(val error: ReceiptRequestError) : ReceiptDetailState
-}
 
 internal class ReceiptDetailViewModel(
     private val receipts: ReceiptDetailsDataSource,
@@ -47,7 +39,7 @@ internal class ReceiptDetailViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                ReceiptDetailViewModel(application.historyReceipts, application::updateHistoryToken)
+                ReceiptDetailViewModel(application.receipts, application::updateHistoryToken)
             }
         }
     }

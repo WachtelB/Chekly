@@ -15,9 +15,12 @@ import io.ktor.http.Url
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
+private const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 10_000L
+private const val CONNECT_TIMEOUT_MILLIS = 5_000L
+
 internal fun createHistoryHttpClient(
     baseUrl: String,
-    requestTimeoutMillis: Long = 10_000,
+    requestTimeoutMillis: Long = DEFAULT_REQUEST_TIMEOUT_MILLIS,
     tokenProvider: () -> String? = { null }
 ): HttpClient = HttpClient(CIO) {
     expectSuccess = false
@@ -35,7 +38,7 @@ internal fun createHistoryHttpClient(
     install(historyAuthorization(Url(baseUrl), tokenProvider))
 
     install(HttpTimeout) {
-        connectTimeoutMillis = 5_000
+        connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
         this.requestTimeoutMillis = requestTimeoutMillis
     }
 }

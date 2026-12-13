@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nordix.chekly.addreceipt.ReceiptPhotoRequests
 import com.nordix.chekly.challenge.shareChallenge
 import com.nordix.chekly.main.screen.MainScreenContainer
 import com.nordix.chekly.navigation.ReceiptDeepLink
@@ -21,6 +22,8 @@ class MainActivity : LoggedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val photoRequests = ReceiptPhotoRequests(this)
+        photoRequests.observe()
 
         pendingReceiptId = if (savedInstanceState == null) {
             ReceiptDeepLink.parseReceiptId(intent.data)
@@ -31,6 +34,7 @@ class MainActivity : LoggedActivity() {
         setContent {
             CheklyTheme {
                 MainScreenContainer(
+                    onPermission = photoRequests::onPermission,
                     deepLinkReceiptId = pendingReceiptId,
                     onDeepLinkConsumed = { pendingReceiptId = null },
                     onShareChallenge = { challenge ->

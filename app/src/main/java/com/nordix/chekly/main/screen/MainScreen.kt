@@ -30,7 +30,8 @@ import com.nordix.chekly.main.components.MonthlySummaryCard
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
 import com.nordix.chekly.main.states.EmptyStateView
-import com.nordix.chekly.main.states.ErrorStateView
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 import com.nordix.chekly.ui.theme.CheklyTheme
@@ -59,9 +60,11 @@ fun MainScreen(
                 LoadingStateView()
             }
             is MainResult.Error -> {
-                ErrorStateView(
-                    message = result.message,
-                    onRetryClick = { onAction(MainAction.Retry) }
+                ReceiptLoadErrorView(
+                    error = result.error,
+                    onRetry = { onAction(MainAction.Retry) },
+                    onTokenChanged = { onAction(MainAction.Reauthorize(it)) },
+                    onBack = { onAction(MainAction.SeeAllClick) }
                 )
             }
             MainResult.Empty -> {
@@ -175,9 +178,7 @@ private fun MainScreenErrorPreview() {
             state = MainUiState(
                 selectedMonthIndex = 7,
                 selectedYear = 2026,
-                result = MainResult.Error(
-                    message = "Не удалось загрузить чеки за август 2026."
-                )
+                result = MainResult.Error(ReceiptRequestError.Unavailable)
             ),
             onAction = {}
         )

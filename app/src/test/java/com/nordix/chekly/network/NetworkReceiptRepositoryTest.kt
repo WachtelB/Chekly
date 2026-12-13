@@ -4,7 +4,8 @@ import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.network.NetworkReceiptRepository
+import com.nordix.chekly.data.loadMonthReceipts
+import com.nordix.chekly.data.network.ReceiptApi
 import com.nordix.chekly.data.network.createHistoryHttpClient
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,26 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 class NetworkReceiptRepositoryTest {
+    @Test
+    fun monthOverviewCollectsAllPagesAndRejectsRepeatingCursor() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val first = secondPage.replace("\"id\":\"2\"", "\"id\":\"1\"")
+                .replace("\"next_cursor\":null", "\"next_cursor\":\"2\"")
+            server.enqueue(jsonResponse(first))
+            server.enqueue(jsonResponse(secondPage))
+            server.enqueue(jsonResponse(first))
+            server.enqueue(jsonResponse(first))
+            createHistoryHttpClient(server.url("/api/").toString()).use { client ->
+                val api = ReceiptApi(client)
+                assertEquals(listOf("1", "2"), api.loadMonthReceipts(SelectedPeriod()).map { it.id })
+                val error = runCatching { api.loadMonthReceipts(SelectedPeriod()) }.exceptionOrNull()
+                assertEquals(ReceiptRequestError.InvalidData, (error as? ReceiptRequestException)?.error)
+                assertEquals(4, server.requestCount)
+            }
+        }
+    }
+
     @Test
     fun searchReceipts_sendsSearchParametersAndMapsFirstPage() = runBlocking {
         MockWebServer().use { server ->
@@ -57,7 +78,7 @@ class NetworkReceiptRepositoryTest {
 
             createHistoryHttpClient(server.url("/api/").toString(), tokenProvider = { "test-token" }).use { client ->
                 val log = mutableListOf<String>()
-                val repository = NetworkReceiptRepository(client, logRequest = { log.add(it) })
+                val repository = ReceiptApi(client, logRequest = { log.add(it) })
                 val page = repository.searchReceipts(
                     period = SelectedPeriod(monthIndex = 9, year = 2026),
                     query = "молоко",
@@ -110,7 +131,7 @@ class NetworkReceiptRepositoryTest {
             server.start()
             createHistoryHttpClient(server.url("/api/").toString()).use { client ->
                 val log = mutableListOf<String>()
-                val repository = NetworkReceiptRepository(client, logRequest = { log.add(it) })
+                val repository = ReceiptApi(client, logRequest = { log.add(it) })
                 val cases = mapOf(
                     401 to ReceiptRequestError.Unauthorized,
                     404 to ReceiptRequestError.NotFound,
@@ -138,7 +159,7 @@ class NetworkReceiptRepositoryTest {
             server.start()
             createHistoryHttpClient(server.url("/api/").toString(), requestTimeoutMillis = 500).use { client ->
                 val log = mutableListOf<String>()
-                val repository = NetworkReceiptRepository(client, logRequest = { log.add(it) })
+                val repository = ReceiptApi(client, logRequest = { log.add(it) })
                 server.enqueue(jsonResponse("{"))
                 assertEquals(ReceiptRequestError.InvalidData, requestError(repository))
 
@@ -177,7 +198,7 @@ class NetworkReceiptRepositoryTest {
             server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
             createHistoryHttpClient(server.url("/api/").toString()).use { client ->
                 val log = mutableListOf<String>()
-                val repository = NetworkReceiptRepository(client, logRequest = { log.add(it) })
+                val repository = ReceiptApi(client, logRequest = { log.add(it) })
                 val outcome = CompletableDeferred<Exception>()
                 val pending = launch {
                     try {
@@ -203,10 +224,10 @@ class NetworkReceiptRepositoryTest {
         }
     }
 
-    private suspend fun search(repository: NetworkReceiptRepository, cursor: String? = null) =
+    private suspend fun search(repository: ReceiptApi, cursor: String? = null) =
         repository.searchReceipts(SelectedPeriod(), "", null, ReceiptSortOrder.BY_DATE_DESC, cursor)
 
-    private suspend fun requestError(repository: NetworkReceiptRepository, cursor: String? = null): ReceiptRequestError = try {
+    private suspend fun requestError(repository: ReceiptApi, cursor: String? = null): ReceiptRequestError = try {
         search(repository, cursor)
         error("Expected failed request")
     } catch (error: ReceiptRequestException) {

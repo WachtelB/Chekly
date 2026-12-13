@@ -22,12 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.data.ReceiptPhotos
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -127,6 +130,11 @@ private fun ReceiptDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                val context = LocalContext.current
+                val revision by ReceiptPhotos.updates.collectAsStateWithLifecycle()
+                val photoUri = remember(context, receipt.id, revision) { ReceiptPhotos(context).find(receipt.id) }
+                photoUri?.let { ReceiptPhoto(it, revision = revision) }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
 

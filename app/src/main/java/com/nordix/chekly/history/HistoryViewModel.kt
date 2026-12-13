@@ -66,9 +66,11 @@ class HistoryViewModel(
         .debounce(300.milliseconds)
         .distinctUntilChanged()
 
-    private val periods = combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts) { period, _ ->
-        period
-    }
+    private val periods = combine(
+        ReceiptRepository.selectedPeriod,
+        ReceiptRepository.receipts,
+        budgetLimitsDataSource.updates
+    ) { period, _, _ -> period }
 
     private val searchParams = combine(
         periods,
@@ -263,7 +265,7 @@ class HistoryViewModel(
                 val application = this[APPLICATION_KEY] as CheklyApplication
                 HistoryViewModel(
                     savedStateHandle = createSavedStateHandle(),
-                    receiptsDataSource = application.historyReceipts,
+                    receiptsDataSource = application.receipts,
                     onTokenChanged = application::updateHistoryToken
                 )
             }
