@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.SavedReceiptsNotice
 import com.nordix.chekly.ui.theme.CheklyDimens
 

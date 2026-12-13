@@ -4,20 +4,23 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.CheklyApplication
-import com.nordix.chekly.data.BudgetLimitsDataSource
-import com.nordix.chekly.data.BudgetLimitsRepository
-import com.nordix.chekly.data.HistorySync
-import com.nordix.chekly.data.ReceiptHistorySource
-import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.local.HistoryPreferences
-import com.nordix.chekly.data.normalizeForSearch
+import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.freshForMillis
+import com.nordix.chekly.data.model.normalizeForSearch
+import com.nordix.chekly.data.repository.BudgetLimitsRepository
+import com.nordix.chekly.data.repository.HistorySettingsRepository
+import com.nordix.chekly.data.repository.PeriodRepository
+import com.nordix.chekly.data.repository.ReceiptRepository
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
@@ -32,6 +35,8 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -42,9 +47,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 private const val KEY_QUERY = "history_search_query"
 private const val KEY_CATEGORY = "history_selected_category"
@@ -53,10 +55,11 @@ private const val KEY_SORT_ORDER = "history_sort_order"
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receipts: ReceiptHistorySource,
-    private val budgetLimitsDataSource: BudgetLimitsDataSource = BudgetLimitsRepository,
+    private val receipts: ReceiptRepository,
+    private val periods: PeriodRepository,
+    private val budgetLimits: BudgetLimitsRepository,
+    private val settings: HistorySettingsRepository,
     private val onTokenChanged: (String) -> Unit = {},
-    private val preferences: HistoryPreferences? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val networkAvailable: Flow<Boolean> = flowOf(true)
 ) : ViewModel() {
@@ -64,7 +67,6 @@ class HistoryViewModel(
     private val queryFlow = savedStateHandle.getStateFlow(KEY_QUERY, "")
     private val categoryFlow = savedStateHandle.getStateFlow<String?>(KEY_CATEGORY, null)
     private val savedSortOrder = savedStateHandle.getStateFlow(KEY_SORT_ORDER, ReceiptSortOrder.BY_DATE_DESC)
-    private val sortOrderFlow = preferences?.sortOrder ?: savedSortOrder
     private val sortSaveFailed = MutableStateFlow(false)
     private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val retryBlocked = MutableStateFlow(false)
@@ -75,15 +77,11 @@ class HistoryViewModel(
         .debounce(300.milliseconds)
         .distinctUntilChanged()
 
-    private val periods = combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts) { period, _ ->
-        period
-    }
-
     private val searchParams = combine(
-        periods,
+        periods.selectedPeriod,
         debouncedQuery,
         categoryFlow,
-        sortOrderFlow
+        settings.sortOrder
     ) { period, query, category, sortOrder ->
         val simulateLimitsError = query == "limit_error" || query == "лимит_ошибка"
         HistorySearchParams(
@@ -96,7 +94,12 @@ class HistoryViewModel(
     }
 
     private val searchStates = searchParams.flatMapLatest { params ->
-        val refreshes = merge(receipts.automaticHistoryRefreshes(params, now), refreshRequests.map { true })
+        val invalidations = receipts.observeSync(params.period, params.category, params.sortOrder)
+            .map { it?.invalidated == true }.distinctUntilChanged().filter { it }
+        val refreshes = merge(
+            receipts.automaticHistoryRefreshes(params, now), refreshRequests.map { true },
+            invalidations, budgetLimits.updates.drop(1).map { false }
+        )
         val refreshStates = networkAvailable.flatMapLatest { online ->
             if (online) refreshes.flatMapLatest { refreshHistory(params, it) } else receipts.offlineHistory(params)
         }
@@ -123,13 +126,10 @@ class HistoryViewModel(
     }
 
     fun onSortOrderChange(sortOrder: ReceiptSortOrder) {
-        if (preferences == null) {
-            savedStateHandle[KEY_SORT_ORDER] = sortOrder
-            return
-        }
         viewModelScope.launch {
             sortSaveFailed.value = try {
-                preferences.saveSortOrder(sortOrder)
+                settings.saveSortOrder(sortOrder)
+                savedStateHandle[KEY_SORT_ORDER] = sortOrder
                 false
             } catch (_: IOException) {
                 true
@@ -171,7 +171,7 @@ class HistoryViewModel(
     }
 
     private fun currentLoadingState(): HistoryUiState {
-        val period = ReceiptRepository.selectedPeriod.value
+        val period = periods.selectedPeriod.value
         return HistoryUiState(
             query = queryFlow.value,
             selectedCategory = categoryFlow.value,
@@ -214,7 +214,7 @@ class HistoryViewModel(
             cached?.page ?: loadReceipts(params)
         }
         val limitsDeferred = async {
-            budgetLimitsDataSource.loadMonthlyLimits(
+            budgetLimits.loadMonthlyLimits(
                 monthIndex = params.period.monthIndex,
                 year = params.period.year,
                 simulateError = params.simulateLimitsError
@@ -287,9 +287,11 @@ class HistoryViewModel(
                 val application = this[APPLICATION_KEY] as CheklyApplication
                 HistoryViewModel(
                     savedStateHandle = createSavedStateHandle(),
-                    receipts = application.historyReceipts,
+                    receipts = application.receipts,
+                    periods = application.periods,
+                    budgetLimits = application.budgetLimits,
+                    settings = application.historySettings,
                     onTokenChanged = application::updateHistoryToken,
-                    preferences = application.historyPreferences,
                     networkAvailable = application.historyOnline
                 )
             }

@@ -38,6 +38,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
+import com.nordix.chekly.addreceipt.AddReceiptScreenContainer
+import com.nordix.chekly.budget.BudgetScreenContainer
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
 import com.nordix.chekly.history.HistoryListScreenContainer
@@ -47,7 +49,6 @@ import com.nordix.chekly.main.AppTab
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.MainViewModel
 import com.nordix.chekly.main.components.MonthPickerBottomSheet
-import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.navigation.HistoryListKey
 import com.nordix.chekly.navigation.HomeDashboardKey
 import com.nordix.chekly.navigation.HomeReceiptPreviewKey
@@ -60,10 +61,11 @@ import com.nordix.chekly.navigation.selectHomeReceiptPreview
 @Composable
 fun MainScreenContainer(
     onShareChallenge: (Challenge) -> Unit,
+    onPermission: () -> Unit = {},
     modifier: Modifier = Modifier,
     deepLinkReceiptId: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
-    viewModel: MainViewModel = viewModel()
+    viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
@@ -242,11 +244,16 @@ fun MainScreenContainer(
                         )
                     }
 
-                    AppTab.ADD, AppTab.BUDGET -> {
-                        ErrorStateView(
-                            onRetryClick = { viewModel.onAction(MainAction.Retry) }
-                        )
-                    }
+                    AppTab.ADD -> AddReceiptScreenContainer(
+                        onPermission = onPermission,
+                        onSaved = { viewModel.onAction(MainAction.ReceiptAdded(it.monthIndex, it.year)) },
+                        onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
+                    )
+
+                    AppTab.BUDGET -> BudgetScreenContainer(
+                        onBack = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) },
+                        onMainAction = viewModel::onAction
+                    )
 
                     AppTab.CHALLENGES -> {
                         ChallengeListScreen(

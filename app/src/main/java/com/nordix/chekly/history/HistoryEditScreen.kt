@@ -40,8 +40,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.components.ReceiptEditFeedback
+import com.nordix.chekly.history.components.ReceiptEditPhotoSection
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.history.components.rememberReceiptRetryEnabled
 import com.nordix.chekly.main.states.LoadingStateView
@@ -115,6 +116,8 @@ fun ReceiptEditScreenContainer(
             text = "Редактирование чека",
             style = MaterialTheme.typography.headlineSmall
         )
+
+        ReceiptEditPhotoSection(state.photoUri, !busy, viewModel::onPhotoChange)
 
         OutlinedTextField(
             value = draft.shopName,

@@ -1,0 +1,23 @@
+package com.nordix.chekly.data.repository
+
+import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import kotlinx.coroutines.flow.Flow
+
+internal interface ReceiptLocalDataSource {
+    fun observeForPeriod(period: SelectedPeriod): Flow<List<Receipt>>
+    fun observeReceipt(id: String): Flow<Receipt?>
+    fun observeSync(period: SelectedPeriod, category: String?, sortOrder: ReceiptSortOrder): Flow<HistorySync?>
+    suspend fun readSync(period: SelectedPeriod, category: String?, sortOrder: ReceiptSortOrder): HistorySync?
+    suspend fun store(receipts: List<Receipt>)
+    suspend fun storePage(
+        receipts: List<Receipt>,
+        period: SelectedPeriod,
+        category: String?,
+        sortOrder: ReceiptSortOrder,
+        sync: HistorySync
+    )
+    suspend fun storeChangedReceipt(receipt: Receipt)
+}

@@ -1,12 +1,13 @@
 package com.nordix.chekly.history
 
 import androidx.compose.runtime.Immutable
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.normalizeForSearch
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.normalizeForSearch
 import com.nordix.chekly.main.components.allMonths
 
 @Immutable
@@ -50,7 +51,7 @@ data class HistoryUiState(
     val sortOrder: ReceiptSortOrder = ReceiptSortOrder.BY_DATE_DESC,
     val selectedMonthIndex: Int = 9,
     val selectedYear: Int = 2026,
-    val availableCategories: List<String> = listOf("Продукты", "Транспорт", "Кафе", "Развлечения"),
+    val availableCategories: List<String> = ReceiptCategory.entries.map { it.storedName },
     val result: HistoryListResult = HistoryListResult.Loading,
     val retryBlocked: Boolean = false,
     val savedReceipts: SavedReceiptsNotice? = null,

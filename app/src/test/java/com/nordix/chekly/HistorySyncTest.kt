@@ -2,21 +2,17 @@ package com.nordix.chekly
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nordix.chekly.data.BudgetLimitsDataSource
-import com.nordix.chekly.data.HistorySync
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptHistorySource
-import com.nordix.chekly.data.ReceiptPage
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptPage
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.historyCacheLifetimeMillis
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.history.HistoryListResult
 import com.nordix.chekly.history.HistoryViewModel
-import com.nordix.chekly.history.historyCacheLifetimeMillis
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -99,16 +95,11 @@ class HistorySyncTest {
         val now = { 1_000_000L + testScheduler.currentTime }
         val source = SyncSource(now, withCache)
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val budget = object : BudgetLimitsDataSource {
-            override suspend fun loadMonthlyLimits(
-                monthIndex: Int,
-                year: Int,
-                simulateError: Boolean,
-                ioDispatcher: CoroutineDispatcher
-            ) = MonthlyBudgetLimits(10_000, emptyMap())
-        }
         Dispatchers.setMain(dispatcher)
-        val viewModel = HistoryViewModel(SavedStateHandle(), source, budget, now = now, networkAvailable = source.online)
+        val viewModel = HistoryViewModel(
+            SavedStateHandle(), source, FakePeriodRepository(), FakeBudgetLimitsRepository(10_000),
+            FakeHistorySettingsRepository(), now = now, networkAvailable = source.online
+        )
         val collector = backgroundScope.launch { viewModel.uiState.collect {} }
         try {
             runCurrent()
@@ -126,7 +117,7 @@ class HistorySyncTest {
         runCurrent()
     }
 
-    private class SyncSource(private val now: () -> Long, withCache: Boolean) : ReceiptHistorySource {
+    private class SyncSource(private val now: () -> Long, withCache: Boolean) : FakeReceiptRepository() {
         private val receipt = sampleReceipts.first()
         private val page = ReceiptPage(true, receipt.amountRub, null)
         val local = MutableStateFlow<List<Receipt>>(if (withCache) listOf(receipt) else emptyList())

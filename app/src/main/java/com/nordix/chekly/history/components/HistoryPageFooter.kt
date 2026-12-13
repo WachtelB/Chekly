@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.HistoryNextPage
 import com.nordix.chekly.ui.theme.CheklyDimens
 

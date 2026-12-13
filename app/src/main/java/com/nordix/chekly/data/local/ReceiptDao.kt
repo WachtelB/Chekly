@@ -20,6 +20,9 @@ internal abstract class ReceiptDao {
     @Query("SELECT * FROM history_sync WHERE year = :year AND monthIndex = :monthIndex AND category = :category AND sortOrder = :sortOrder")
     abstract suspend fun readSync(year: Int, monthIndex: Int, category: String, sortOrder: String): HistorySyncEntity?
 
+    @Query("SELECT * FROM history_sync WHERE year = :year AND monthIndex = :monthIndex AND category = :category AND sortOrder = :sortOrder")
+    abstract fun observeSync(year: Int, monthIndex: Int, category: String, sortOrder: String): Flow<HistorySyncEntity?>
+
     @Upsert
     protected abstract suspend fun writeSync(sync: HistorySyncEntity)
 

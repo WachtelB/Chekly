@@ -5,11 +5,12 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.local.LocalReceiptStore
 import com.nordix.chekly.data.local.MIGRATION_1_2
 import com.nordix.chekly.data.local.ReceiptDatabase
+import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -17,7 +18,6 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ReceiptMigrationTest {
@@ -45,7 +45,7 @@ class ReceiptMigrationTest {
             val database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2).build()
             try {
-                val store = LocalReceiptStore(database.receiptDao())
+                val store = RoomReceiptLocalDataSource(database.receiptDao())
                 val receipt = checkNotNull(store.observeReceipt("old").first())
                 assertEquals("Магазин", receipt.shopName)
                 assertEquals(3L, receipt.version)

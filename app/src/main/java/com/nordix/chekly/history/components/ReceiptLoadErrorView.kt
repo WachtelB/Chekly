@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.main.states.ErrorStateView
 import kotlinx.coroutines.delay
 

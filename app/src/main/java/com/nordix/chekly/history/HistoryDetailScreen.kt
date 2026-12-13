@@ -28,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -52,6 +52,8 @@ fun ReceiptDetailScreenContainer(
         is ReceiptDetailState.Content -> ReceiptDetailScreen(
             receipt = result.receipt,
             stale = result.stale,
+            photoUri = result.photoUri,
+            photoRevision = result.photoRevision,
             allowEdit = allowEdit,
             onEditClick = { onEditClick(receiptId) },
             onBackClick = onBackClick,
@@ -71,6 +73,8 @@ fun ReceiptDetailScreenContainer(
 private fun ReceiptDetailScreen(
     receipt: Receipt,
     stale: Boolean,
+    photoUri: String?,
+    photoRevision: Long,
     allowEdit: Boolean,
     onEditClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -132,6 +136,8 @@ private fun ReceiptDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                photoUri?.let { ReceiptPhoto(it, revision = photoRevision) }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
 

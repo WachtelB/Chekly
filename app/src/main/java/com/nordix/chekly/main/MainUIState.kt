@@ -3,8 +3,9 @@ package com.nordix.chekly.main
 import androidx.compose.runtime.Immutable
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.sampleChallenges
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.main.components.allMonths
-import com.nordix.chekly.data.Receipt
 
 @Immutable
 sealed interface MainResult {
@@ -20,7 +21,7 @@ sealed interface MainResult {
 
     @Immutable
     data class Error(
-        val message: String
+        val error: ReceiptRequestError
     ) : MainResult
 }
 

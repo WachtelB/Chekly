@@ -26,14 +26,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistoryPageFooter
 import com.nordix.chekly.history.components.HistoryRefreshControls
-import com.nordix.chekly.history.components.SavedReceiptsBanner
 import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.history.components.HistoryTokenDialog
+import com.nordix.chekly.history.components.SavedReceiptsBanner
 import com.nordix.chekly.history.components.messageResource
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.CheklySearchField

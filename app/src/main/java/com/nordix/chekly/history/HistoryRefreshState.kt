@@ -1,12 +1,14 @@
 package com.nordix.chekly.history
 
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.HistorySync
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptPage
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.matchesQuery
-import com.nordix.chekly.data.sortedForHistory
+import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptPage
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.freshForMillis
+import com.nordix.chekly.data.model.matchesQuery
+import com.nordix.chekly.data.model.sortedForHistory
 
 internal sealed interface HistoryRefreshState {
     data class Loading(val sync: HistorySync?) : HistoryRefreshState
@@ -50,7 +52,7 @@ internal suspend fun HistorySearchParams.toUiState(
         return state.copy(result = result)
     }
 
-    val categoryReceipts = receipts.filter { category == null || it.category == category }
+    val categoryReceipts = receipts.filter { category == null || ReceiptCategory.matches(it.category, category) }
     val matching = categoryReceipts.filter { it.matchesQuery(searchQuery) }.sortedForHistory(sortOrder)
     if (refresh is HistoryRefreshState.Loading && matching.isEmpty()) return state
 

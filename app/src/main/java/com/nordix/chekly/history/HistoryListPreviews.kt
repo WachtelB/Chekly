@@ -2,8 +2,8 @@ package com.nordix.chekly.history
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.ui.theme.CheklyTheme
 
 private val octoberReceipts = sampleReceipts.filter { it.monthIndex == 9 && it.year == 2026 }

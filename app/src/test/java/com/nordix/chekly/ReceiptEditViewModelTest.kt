@@ -2,11 +2,10 @@ package com.nordix.chekly
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptDetailsDataSource
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.history.ReceiptEditUiState
 import com.nordix.chekly.history.ReceiptEditViewModel
 import com.nordix.chekly.history.ReceiptSaveState
@@ -19,16 +18,84 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReceiptEditViewModelTest {
     @Test
+    fun changingOnlyThePhotoKeepsTheServerVersion() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val receipts = TestReceipts()
+        val uri = "content://photos/new"
+        val photos = FakeReceiptPhotoRepository("file:///receipt-original")
+        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos)
+
+        try {
+            editor.openReceipt(receipts.current.id)
+            runCurrent()
+            editor.onPhotoChange(uri)
+            assertTrue((editor.uiState.value as ReceiptEditUiState.Ready).hasUnsavedChanges)
+            assertEquals("file:///receipt-original", photos.photo)
+            editor.discardDraft()
+            editor.loadReceipt(receipts.current.id)
+            runCurrent()
+            assertEquals("file:///receipt-original", (editor.uiState.value as ReceiptEditUiState.Ready).photoUri)
+            editor.onPhotoChange(uri)
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(uri, photos.photo)
+
+            editor.onPhotoChange(null)
+            editor.saveReceipt { }
+            runCurrent()
+            assertNull(photos.photo)
+            assertTrue(receipts.attemptedVersions.isEmpty())
+        } finally {
+            editor.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun retryAfterPhotoFailureDoesNotSendTheReceiptAgain() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val receipts = TestReceipts()
+        val uri = "content://photos/new"
+        val photos = FakeReceiptPhotoRepository().apply { failSave = true }
+        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos)
+
+        try {
+            editor.openReceipt(receipts.current.id)
+            runCurrent()
+            editor.onShopNameChange("Обновлённый магазин")
+            editor.onPhotoChange(uri)
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(ReceiptSaveState.PhotoFailed, (editor.uiState.value as ReceiptEditUiState.Ready).save)
+            assertEquals("Обновлённый магазин", receipts.current.shopName)
+            assertNull(photos.photo)
+
+            photos.failSave = false
+            editor.saveReceipt { }
+            runCurrent()
+            assertEquals(uri, photos.photo)
+            assertEquals(listOf(1L), receipts.attemptedVersions)
+        } finally {
+            editor.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun conflictPreservesDraftAndRequiresExplicitRetryWithCurrentVersion() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val receipts = TestReceipts()
         val state = SavedStateHandle()
-        val editor = ReceiptEditViewModel(state, receipts)
+        val editor = ReceiptEditViewModel(state, receipts, FakeReceiptPhotoRepository())
         var successfulSaves = 0
 
         try {
@@ -65,7 +132,7 @@ class ReceiptEditViewModelTest {
         }
     }
 
-    private class TestReceipts : ReceiptDetailsDataSource {
+    private class TestReceipts : FakeReceiptRepository() {
         var current = sampleReceipts.first()
         val attemptedVersions = mutableListOf<Long>()
 

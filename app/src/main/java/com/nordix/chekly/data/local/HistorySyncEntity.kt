@@ -1,8 +1,8 @@
 package com.nordix.chekly.data.local
 
 import androidx.room.Entity
-import com.nordix.chekly.data.HistorySync
-import com.nordix.chekly.data.ReceiptPage
+import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.ReceiptPage
 
 @Entity(tableName = "history_sync", primaryKeys = ["year", "monthIndex", "category", "sortOrder"])
 internal data class HistorySyncEntity(

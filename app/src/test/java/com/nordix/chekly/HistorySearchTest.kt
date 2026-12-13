@@ -2,24 +2,20 @@ package com.nordix.chekly
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nordix.chekly.data.BudgetLimitsDataSource
-import com.nordix.chekly.data.BudgetLimitsRepository
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptHistorySource
-import com.nordix.chekly.data.ReceiptPage
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.ReceiptSearchResponse
-import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.sampleReceipts
-import com.nordix.chekly.data.toReceiptPage
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptPage
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.ReceiptSearchResponse
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.sampleReceipts
+import com.nordix.chekly.data.model.toReceiptPage
 import com.nordix.chekly.history.HistoryListResult
 import com.nordix.chekly.history.HistoryNextPage
 import com.nordix.chekly.history.HistoryViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -37,10 +33,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistorySearchTest {
+
+    @Test
+    fun changingTheInjectedPeriodUpdatesHistory() = testHistory { history ->
+        advance(850)
+        history.periods.setPeriod(10, 2026)
+        advance(850)
+        assertEquals(10, history.viewModel.uiState.value.selectedMonthIndex)
+        assertEquals(2026, history.viewModel.uiState.value.selectedYear)
+    }
 
     @Test
     fun debounce_waitsForPauseAndSearchesOnlyForLatestQuery() = testHistory { history ->
@@ -193,7 +197,7 @@ class HistorySearchTest {
     private fun testHistory(test: suspend TestScope.(HistoryFixture) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        val history = HistoryFixture(dispatcher)
+        val history = HistoryFixture()
         val collector = backgroundScope.launch {
             history.viewModel.uiState.collect { history.results.add(it.result) }
         }
@@ -215,29 +219,18 @@ class HistorySearchTest {
     }
 }
 
-private class HistoryFixture(testDispatcher: CoroutineDispatcher) {
+private class HistoryFixture {
     val receipts = TestReceiptsDataSource()
     val results = mutableListOf<HistoryListResult>()
     val content: HistoryListResult.Content get() = viewModel.uiState.value.result as HistoryListResult.Content
 
-    private val budget = object : BudgetLimitsDataSource {
-        override suspend fun loadMonthlyLimits(
-            monthIndex: Int,
-            year: Int,
-            simulateError: Boolean,
-            ioDispatcher: CoroutineDispatcher
-        ): MonthlyBudgetLimits = BudgetLimitsRepository.loadMonthlyLimits(
-            monthIndex = monthIndex,
-            year = year,
-            simulateError = simulateError,
-            ioDispatcher = testDispatcher
-        )
-    }
-
-    val viewModel = HistoryViewModel(SavedStateHandle(), receipts, budget)
+    val periods = FakePeriodRepository()
+    val viewModel = HistoryViewModel(
+        SavedStateHandle(), receipts, periods, FakeBudgetLimitsRepository(delayMillis = 550), FakeHistorySettingsRepository()
+    )
 }
 
-private class TestReceiptsDataSource : ReceiptHistorySource {
+private class TestReceiptsDataSource : FakeReceiptRepository() {
     val local = MutableStateFlow<List<Receipt>>(emptyList())
     val startedQueries = mutableListOf<String>()
     val cancelledQueries = mutableListOf<String>()

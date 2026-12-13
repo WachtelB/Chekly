@@ -6,8 +6,8 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptItem
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptItem
 
 @Entity(tableName = "receipts", indices = [Index(value = ["year", "monthIndex"])])
 internal data class ReceiptEntity(

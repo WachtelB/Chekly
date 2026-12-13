@@ -1,6 +1,5 @@
-package com.nordix.chekly.data
+package com.nordix.chekly.data.model
 
-import java.io.IOException
 import kotlin.time.Duration
 
 sealed interface ReceiptRequestError {
@@ -13,5 +12,3 @@ sealed interface ReceiptRequestError {
     data object Unavailable : ReceiptRequestError
     data object InvalidData : ReceiptRequestError
 }
-
-internal class ReceiptRequestException(val error: ReceiptRequestError) : IOException()
