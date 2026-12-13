@@ -49,7 +49,7 @@ fun ChallengeScreen(
             }
             is ChallengeResult.Error -> {
                 Text(
-                    text = result.message,
+                    text = stringResource(result.messageRes),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -121,7 +121,7 @@ private fun ChallengeScreenErrorPreview() {
     CheklyTheme(dynamicColor = false) {
         ChallengeScreen(
             state = ChallengeUiState(
-                result = ChallengeResult.Error("Некорректная или повреждённая ссылка челленджа")
+                result = ChallengeResult.Error(R.string.challenge_invalid)
             ),
             onAction = {},
             onClose = {}

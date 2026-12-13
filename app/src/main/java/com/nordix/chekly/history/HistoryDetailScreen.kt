@@ -24,9 +24,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nordix.chekly.R
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
@@ -64,8 +67,8 @@ fun ReceiptDetailScreen(
 ) {
     if (receipt == null) {
         ErrorStateView(
-            message = "Чек с ID «$receiptId» не найден или был удалён.",
-            buttonText = "Назад к списку",
+            message = stringResource(R.string.receipt_missing, receiptId),
+            buttonText = stringResource(R.string.receipt_back_to_list),
             onRetryClick = onBackClick,
             modifier = modifier
         )
@@ -85,11 +88,11 @@ fun ReceiptDetailScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад"
+                    contentDescription = stringResource(R.string.button_back)
                 )
             }
             Text(
-                text = "Детали чека",
+                text = stringResource(R.string.receipt_detail_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
@@ -97,7 +100,7 @@ fun ReceiptDetailScreen(
                 Button(onClick = onEditClick) {
                     Icon(Icons.Default.Edit, contentDescription = null)
                     Text(
-                        text = "Изменить",
+                        text = stringResource(R.string.receipt_edit),
                         modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
                     )
                 }
@@ -115,12 +118,16 @@ fun ReceiptDetailScreen(
             ) {
                 Text(text = receipt.shopName, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    text = "${receipt.category} • ${receipt.dateText}",
+                    text = stringResource(
+                        R.string.receipt_category_date,
+                        categoryLabel(receipt.category),
+                        receipt.dateText
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Адрес: ${receipt.shopAddress}",
+                    text = stringResource(R.string.receipt_address_format, receipt.shopAddress),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -128,7 +135,7 @@ fun ReceiptDetailScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
 
                 Text(
-                    text = "Позиции в чеке (${receipt.items.size}):",
+                    text = stringResource(R.string.receipt_item_count, receipt.items.size),
                     style = MaterialTheme.typography.titleMedium
                 )
 
@@ -142,12 +149,12 @@ fun ReceiptDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${item.name} × ${item.quantity}",
+                                text = stringResource(R.string.receipt_item_quantity_format, item.name, item.quantity),
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "${item.totalRub} ₽",
+                                text = stringResource(R.string.receipt_price_format, item.totalRub),
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
@@ -160,9 +167,9 @@ fun ReceiptDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
+                    Text(text = stringResource(R.string.receipt_total), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "${receipt.amountRub} ₽",
+                        text = stringResource(R.string.receipt_price_format, receipt.amountRub),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary
                     )

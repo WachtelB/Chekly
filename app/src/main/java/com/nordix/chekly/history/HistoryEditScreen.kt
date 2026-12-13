@@ -28,208 +28,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nordix.chekly.data.ReceiptItem
-import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-
-@Immutable
-@Serializable
-data class EditableReceiptItem(
-    val id: String,
-    val name: String,
-    val quantityText: String,
-    val priceText: String
-) {
-    val subtotalRub: Long
-        get() = (quantityText.toIntOrNull()?.coerceAtLeast(0) ?: 0) *
-                (priceText.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
-}
-
-@Immutable
-data class ReceiptEditUiState(
-    val receiptFound: Boolean = true,
-    val shopName: String = "",
-    val shopAddress: String = "",
-    val category: String = "",
-    val dateText: String = "",
-    val items: List<EditableReceiptItem> = emptyList(),
-    val hasUnsavedChanges: Boolean = false,
-    val errorText: String? = null
-) {
-    val totalAmountRub: Long
-        get() = items.sumOf { it.subtotalRub }
-}
-
-class ReceiptEditViewModel(
-    private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
-
-    private var initializedId: String? = null
-    private val _uiState = MutableStateFlow(ReceiptEditUiState())
-    val uiState: StateFlow<ReceiptEditUiState> = _uiState.asStateFlow()
-
-    fun init(receiptId: String) {
-        if (initializedId == receiptId) return
-        initializedId = receiptId
-
-        val receipt = ReceiptRepository.getReceiptById(receiptId)
-        if (receipt == null) {
-            _uiState.value = ReceiptEditUiState(receiptFound = false)
-            return
-        }
-
-        val savedItemsJson = savedStateHandle.get<String>("edit_items_json_$receiptId")
-        val initialItems = savedItemsJson?.let {
-            runCatching { Json.decodeFromString<List<EditableReceiptItem>>(it) }.getOrNull()
-        } ?: receipt.items.map {
-            EditableReceiptItem(
-                id = it.id,
-                name = it.name,
-                quantityText = it.quantity.toString(),
-                priceText = it.priceRub.toString()
-            )
-        }
-
-        val savedShop = savedStateHandle["edit_shop_$receiptId"] ?: receipt.shopName
-        val savedAddress = savedStateHandle["edit_addr_$receiptId"] ?: receipt.shopAddress
-        val savedCategory = savedStateHandle["edit_cat_$receiptId"] ?: receipt.category
-        val savedDate = savedStateHandle["edit_date_$receiptId"] ?: receipt.dateText
-        val savedDirty = savedStateHandle["edit_dirty_$receiptId"] ?: false
-
-        _uiState.value = ReceiptEditUiState(
-            receiptFound = true,
-            shopName = savedShop,
-            shopAddress = savedAddress,
-            category = savedCategory,
-            dateText = savedDate,
-            items = initialItems,
-            hasUnsavedChanges = savedDirty
-        )
-    }
-
-    private fun saveItemsToHandle(receiptId: String, items: List<EditableReceiptItem>) {
-        savedStateHandle["edit_items_json_$receiptId"] = Json.encodeToString(items)
-        savedStateHandle["edit_dirty_$receiptId"] = true
-    }
-
-    fun onShopNameChange(receiptId: String, value: String) {
-        savedStateHandle["edit_shop_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
-        _uiState.update { it.copy(shopName = value, hasUnsavedChanges = true, errorText = null) }
-    }
-
-    fun onAddressChange(receiptId: String, value: String) {
-        savedStateHandle["edit_addr_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
-        _uiState.update { it.copy(shopAddress = value, hasUnsavedChanges = true) }
-    }
-
-    fun onCategoryChange(receiptId: String, value: String) {
-        savedStateHandle["edit_cat_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
-        _uiState.update { it.copy(category = value, hasUnsavedChanges = true) }
-    }
-
-    fun onItemChange(
-        receiptId: String,
-        itemId: String,
-        name: String,
-        quantity: String,
-        price: String
-    ) {
-        _uiState.update { current ->
-            val updatedItems = current.items.map { item ->
-                if (item.id == itemId) {
-                    item.copy(name = name, quantityText = quantity, priceText = price)
-                } else item
-            }
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true, errorText = null)
-        }
-    }
-
-    fun onAddItem(receiptId: String) {
-        _uiState.update { current ->
-            val newItem = EditableReceiptItem(
-                id = "${receiptId}_${System.currentTimeMillis()}",
-                name = "",
-                quantityText = "1",
-                priceText = ""
-            )
-            val updatedItems = current.items + newItem
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true)
-        }
-    }
-
-    fun onRemoveItem(receiptId: String, itemId: String) {
-        _uiState.update { current ->
-            if (current.items.size <= 1) return@update current
-            val updatedItems = current.items.filterNot { it.id == itemId }
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true)
-        }
-    }
-
-    fun saveReceipt(receiptId: String, onSaved: () -> Unit) {
-        val current = _uiState.value
-        if (current.shopName.isBlank()) {
-            _uiState.update { it.copy(errorText = "Укажите название магазина") }
-            return
-        }
-
-        val validItems = current.items.mapNotNull { item ->
-            val qty = item.quantityText.toIntOrNull()
-            val price = item.priceText.toLongOrNull()
-            if (item.name.isNotBlank() && qty != null && qty > 0 && price != null && price > 0) {
-                ReceiptItem(
-                    id = item.id,
-                    name = item.name.trim(),
-                    quantity = qty,
-                    priceRub = price
-                )
-            } else null
-        }
-
-        if (validItems.size != current.items.size || validItems.isEmpty()) {
-            _uiState.update {
-                it.copy(errorText = "Проверьте все позиции: укажите название, количество > 0 и цену > 0 ₽")
-            }
-            return
-        }
-
-        ReceiptRepository.updateReceipt(
-            id = receiptId,
-            shopName = current.shopName,
-            shopAddress = current.shopAddress,
-            category = current.category,
-            dateText = current.dateText,
-            items = validItems
-        )
-        savedStateHandle["edit_dirty_$receiptId"] = false
-        savedStateHandle["edit_items_json_$receiptId"] = null
-        onSaved()
-    }
-}
 
 @Composable
 fun ReceiptEditScreenContainer(
@@ -249,7 +61,7 @@ fun ReceiptEditScreenContainer(
 
     if (!state.receiptFound) {
         ErrorStateView(
-            message = "Редактируемый чек не найден",
+            message = stringResource(R.string.receipt_edit_missing),
             onRetryClick = onBack,
             modifier = modifier
         )
@@ -259,16 +71,16 @@ fun ReceiptEditScreenContainer(
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Выйти без сохранения?") },
-            text = { Text("Введённые изменения чека будут потеряны.") },
+            title = { Text(stringResource(R.string.receipt_edit_discard_title)) },
+            text = { Text(stringResource(R.string.receipt_edit_discard_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     onBack()
-                }) { Text("Выйти") }
+                }) { Text(stringResource(R.string.button_leave)) }
             },
             dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) { Text("Остаться") }
+                TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.button_stay)) }
             }
         )
     }
@@ -281,14 +93,14 @@ fun ReceiptEditScreenContainer(
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
     ) {
         Text(
-            text = "Редактирование чека",
+            text = stringResource(R.string.receipt_edit_title),
             style = MaterialTheme.typography.headlineSmall
         )
 
         OutlinedTextField(
             value = state.shopName,
             onValueChange = { viewModel.onShopNameChange(receiptId, it) },
-            label = { Text("Магазин") },
+            label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -296,7 +108,7 @@ fun ReceiptEditScreenContainer(
         OutlinedTextField(
             value = state.shopAddress,
             onValueChange = { viewModel.onAddressChange(receiptId, it) },
-            label = { Text("Адрес магазина") },
+            label = { Text(stringResource(R.string.receipt_shop_address)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -304,7 +116,10 @@ fun ReceiptEditScreenContainer(
         OutlinedTextField(
             value = state.category,
             onValueChange = { viewModel.onCategoryChange(receiptId, it) },
-            label = { Text("Категория (Продукты, Кафе, Транспорт, Развлечения)") },
+            label = {
+                val categories = ReceiptCategory.entries.map { stringResource(it.nameRes) }
+                Text(stringResource(R.string.receipt_category_options, categories.joinToString()))
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -312,7 +127,7 @@ fun ReceiptEditScreenContainer(
         HorizontalDivider()
 
         Text(
-            text = "Позиции в чеке (${state.items.size}):",
+            text = stringResource(R.string.receipt_item_count, state.items.size),
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -332,7 +147,7 @@ fun ReceiptEditScreenContainer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Позиция #${index + 1}",
+                            text = stringResource(R.string.receipt_item_number, index + 1),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -340,7 +155,7 @@ fun ReceiptEditScreenContainer(
                             IconButton(onClick = { viewModel.onRemoveItem(receiptId, item.id) }) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Удалить позицию",
+                                    contentDescription = stringResource(R.string.receipt_delete_item),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -352,7 +167,7 @@ fun ReceiptEditScreenContainer(
                         onValueChange = {
                             viewModel.onItemChange(receiptId, item.id, it, item.quantityText, item.priceText)
                         },
-                        label = { Text("Название товара") },
+                        label = { Text(stringResource(R.string.receipt_item_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -366,7 +181,7 @@ fun ReceiptEditScreenContainer(
                             onValueChange = {
                                 viewModel.onItemChange(receiptId, item.id, item.name, it, item.priceText)
                             },
-                            label = { Text("Кол-во (шт.)") },
+                            label = { Text(stringResource(R.string.receipt_item_quantity)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -376,7 +191,7 @@ fun ReceiptEditScreenContainer(
                             onValueChange = {
                                 viewModel.onItemChange(receiptId, item.id, item.name, item.quantityText, it)
                             },
-                            label = { Text("Цена за 1 шт. (₽)") },
+                            label = { Text(stringResource(R.string.receipt_item_price)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.3f),
                             singleLine = true
@@ -384,7 +199,7 @@ fun ReceiptEditScreenContainer(
                     }
 
                     Text(
-                        text = "Сумма: ${item.subtotalRub} ₽",
+                        text = stringResource(R.string.receipt_item_subtotal, item.subtotalRub),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -398,7 +213,7 @@ fun ReceiptEditScreenContainer(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(
-                text = "Добавить позицию",
+                text = stringResource(R.string.receipt_add_item),
                 modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
             )
         }
@@ -410,16 +225,16 @@ fun ReceiptEditScreenContainer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
+            Text(text = stringResource(R.string.receipt_total), style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "${state.totalAmountRub} ₽",
+                text = stringResource(R.string.receipt_price_format, state.totalAmountRub),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
-        state.errorText?.let { error ->
-            Text(text = error, color = MaterialTheme.colorScheme.error)
+        state.errorRes?.let { error ->
+            Text(text = stringResource(error), color = MaterialTheme.colorScheme.error)
         }
 
         Row(
@@ -432,13 +247,13 @@ fun ReceiptEditScreenContainer(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Отмена")
+                Text(stringResource(R.string.button_cancel))
             }
             Button(
                 onClick = { viewModel.saveReceipt(receiptId, onSaved = onBack) },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Сохранить")
+                Text(stringResource(R.string.button_save))
             }
         }
 

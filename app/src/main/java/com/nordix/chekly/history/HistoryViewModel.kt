@@ -3,11 +3,14 @@ package com.nordix.chekly.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nordix.chekly.R
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.data.ReceiptSearchException
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.data.ReceiptsDataSource
+import com.nordix.chekly.data.SelectedPeriod
 import com.nordix.chekly.data.normalizeForSearch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -34,6 +37,9 @@ import kotlin.time.Duration.Companion.seconds
 private const val KEY_QUERY = "history_search_query"
 private const val KEY_CATEGORY = "history_selected_category"
 private const val KEY_SORT_ORDER = "history_sort_order"
+private val searchDebounce = 300.milliseconds
+private val historySubscriptionTimeout = 5.seconds
+private val demoLimitsErrorQueries = setOf("limit_error", "лимит_ошибка")
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HistoryViewModel @JvmOverloads constructor(
@@ -49,7 +55,7 @@ class HistoryViewModel @JvmOverloads constructor(
 
     private val debouncedQuery = queryFlow
         .map { it.normalizeForSearch() }
-        .debounce(300.milliseconds)
+        .debounce(searchDebounce)
         .distinctUntilChanged()
 
     private val periods = combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts) { period, _ ->
@@ -62,15 +68,14 @@ class HistoryViewModel @JvmOverloads constructor(
         categoryFlow,
         sortOrderFlow,
         retryTrigger
-    ) { period, query, category, sortOrder, retryTick ->
-        val simulateLimitsError = query == "limit_error" || query == "лимит_ошибка"
+    ) { period, query, category, sortOrder, _ ->
+        val simulateLimitsError = query in demoLimitsErrorQueries
         HistorySearchParams(
             period = period,
             normalizedQuery = if (simulateLimitsError) "" else query,
             category = category,
             sortOrder = sortOrder,
-            simulateLimitsError = simulateLimitsError,
-            retryTick = retryTick
+            simulateLimitsError = simulateLimitsError
         )
     }
 
@@ -86,7 +91,12 @@ class HistoryViewModel @JvmOverloads constructor(
             emit(loading.copy(result = loadHistory(params)))
         }.catch { error ->
             if (error !is IOException) throw error
-            emit(loading.copy(result = HistoryListResult.Error(error.message ?: "Не удалось загрузить историю")))
+            val messageRes = when ((error as? ReceiptSearchException)?.reason) {
+                ReceiptSearchException.Reason.FILTER -> R.string.history_search_error
+                ReceiptSearchException.Reason.PERIOD -> R.string.history_demo_period_error
+                null -> R.string.history_load_error
+            }
+            emit(loading.copy(result = HistoryListResult.Error(messageRes)))
         }
     }.onStart { emit(currentLoadingState()) }
 
@@ -94,7 +104,7 @@ class HistoryViewModel @JvmOverloads constructor(
         state.copy(query = query)
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5.seconds),
+        started = SharingStarted.WhileSubscribed(historySubscriptionTimeout),
         initialValue = currentLoadingState()
     )
 
@@ -162,8 +172,16 @@ class HistoryViewModel @JvmOverloads constructor(
                 receipts = search.receipts,
                 totalSpentRub = search.totalSpentRub,
                 limits = limits,
-                limitsError = if (limits == null) "Лимиты бюджета временно недоступны" else null
+                limitsErrorRes = if (limits == null) R.string.history_limits_error else null
             )
         }
     }
+
+    private data class HistorySearchParams(
+        val period: SelectedPeriod,
+        val normalizedQuery: String,
+        val category: String?,
+        val sortOrder: ReceiptSortOrder,
+        val simulateLimitsError: Boolean
+    )
 }

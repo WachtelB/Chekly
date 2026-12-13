@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.MonthlyBudgetLimits
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.data.ReceiptSearchResponse
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.data.ReceiptsDataSource
@@ -92,7 +93,8 @@ class HistorySearchTest {
         advance(1)
         val loaded = history.viewModel.uiState.value.result as HistoryListResult.Content
         assertEquals(27_000L, loaded.limits?.totalLimitRub)
-        assertNull(loaded.limitsError)
+        assertEquals(15_000L, loaded.limits?.byCategory?.get(ReceiptCategory.GROCERIES))
+        assertNull(loaded.limitsErrorRes)
 
         history.viewModel.onQueryChange("limit_error")
         advance(300)
@@ -104,7 +106,7 @@ class HistorySearchTest {
         assertEquals(loaded.receipts, partial.receipts)
         assertTrue(partial.receipts.isNotEmpty())
         assertNull(partial.limits)
-        assertEquals("Лимиты бюджета временно недоступны", partial.limitsError)
+        assertEquals(R.string.history_limits_error, partial.limitsErrorRes)
     }
 
     private fun testHistory(test: suspend TestScope.(HistoryFixture) -> Unit) = runTest {

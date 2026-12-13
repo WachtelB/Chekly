@@ -1,5 +1,6 @@
 package com.nordix.chekly.challenge
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 
 @Immutable
@@ -15,7 +16,7 @@ sealed interface ChallengeResult {
     data object Empty : ChallengeResult
 
     @Immutable
-    data class Error(val message: String) : ChallengeResult
+    data class Error(@StringRes val messageRes: Int) : ChallengeResult
 }
 
 @Immutable

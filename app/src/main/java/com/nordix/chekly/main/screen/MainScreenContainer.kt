@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,6 +39,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
+import com.nordix.chekly.R
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
 import com.nordix.chekly.history.HistoryListScreenContainer
@@ -55,6 +57,9 @@ import com.nordix.chekly.navigation.ReceiptDetailKey
 import com.nordix.chekly.navigation.ReceiptEditKey
 import com.nordix.chekly.navigation.selectHistoryReceipt
 import com.nordix.chekly.navigation.selectHomeReceiptPreview
+
+private const val HOME_SCENE_KEY = "home_scene"
+private const val HISTORY_SCENE_KEY = "history_scene"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -102,31 +107,31 @@ fun MainScreenContainer(
                 selected = uiState.currentTab == AppTab.HOME,
                 onClick = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) },
                 icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                label = { Text("Главная", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(stringResource(R.string.nav_home), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
             item(
                 selected = uiState.currentTab == AppTab.HISTORY,
                 onClick = { viewModel.onAction(MainAction.TabSelected(AppTab.HISTORY)) },
                 icon = { Icon(Icons.Default.Menu, contentDescription = null) },
-                label = { Text("История", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(stringResource(R.string.nav_history), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
             item(
                 selected = uiState.currentTab == AppTab.ADD,
                 onClick = { viewModel.onAction(MainAction.TabSelected(AppTab.ADD)) },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                label = { Text("Добавить", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(stringResource(R.string.nav_add), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
             item(
                 selected = uiState.currentTab == AppTab.BUDGET,
                 onClick = { viewModel.onAction(MainAction.TabSelected(AppTab.BUDGET)) },
                 icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                label = { Text("Бюджет", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(stringResource(R.string.nav_budget), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
             item(
                 selected = uiState.currentTab == AppTab.CHALLENGES,
                 onClick = { viewModel.onAction(MainAction.TabSelected(AppTab.CHALLENGES)) },
                 icon = { Icon(Icons.Default.Star, contentDescription = null) },
-                label = { Text("Челленджи", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(stringResource(R.string.nav_challenges), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
         }
     ) {
@@ -151,9 +156,9 @@ fun MainScreenContainer(
                             entryProvider = entryProvider<NavKey> {
                                 entry<HomeDashboardKey>(
                                     metadata = ListDetailSceneStrategy.listPane(
-                                        sceneKey = "home_scene",
+                                        sceneKey = HOME_SCENE_KEY,
                                         detailPlaceholder = {
-                                            EmptyDetailPlaceholder("Выберите чек слева, чтобы просмотреть его состав")
+                                            EmptyDetailPlaceholder(stringResource(R.string.home_select_receipt))
                                         }
                                     )
                                 ) {
@@ -176,7 +181,7 @@ fun MainScreenContainer(
                                 }
 
                                 entry<HomeReceiptPreviewKey>(
-                                    metadata = ListDetailSceneStrategy.detailPane(sceneKey = "home_scene")
+                                    metadata = ListDetailSceneStrategy.detailPane(sceneKey = HOME_SCENE_KEY)
                                 ) { key ->
                                     ReceiptDetailScreenContainer(
                                         receiptId = key.receiptId,
@@ -205,9 +210,9 @@ fun MainScreenContainer(
                             entryProvider = entryProvider<NavKey> {
                                 entry<HistoryListKey>(
                                     metadata = ListDetailSceneStrategy.listPane(
-                                        sceneKey = "history_scene",
+                                        sceneKey = HISTORY_SCENE_KEY,
                                         detailPlaceholder = {
-                                            EmptyDetailPlaceholder("Выберите чек в списке, чтобы увидеть позиции и цены")
+                                            EmptyDetailPlaceholder(stringResource(R.string.history_select_receipt))
                                         }
                                     )
                                 ) {
@@ -220,7 +225,7 @@ fun MainScreenContainer(
                                 }
 
                                 entry<ReceiptDetailKey>(
-                                    metadata = ListDetailSceneStrategy.detailPane(sceneKey = "history_scene")
+                                    metadata = ListDetailSceneStrategy.detailPane(sceneKey = HISTORY_SCENE_KEY)
                                 ) { key ->
                                     ReceiptDetailScreenContainer(
                                         receiptId = key.receiptId,
@@ -258,11 +263,11 @@ fun MainScreenContainer(
 
                 if (uiState.isMonthPickerVisible) {
                     MonthPickerBottomSheet(
-                        currentMonth = uiState.selectedMonth,
+                        currentMonthIndex = uiState.selectedMonthIndex,
                         currentYear = uiState.selectedYear,
                         onDismiss = { viewModel.onAction(MainAction.DismissMonthPicker) },
-                        onApply = { month, year ->
-                            viewModel.onAction(MainAction.SelectPeriod(month, year))
+                        onApply = { monthIndex, year ->
+                            viewModel.onAction(MainAction.SelectPeriod(monthIndex, year))
                         }
                     )
                 }

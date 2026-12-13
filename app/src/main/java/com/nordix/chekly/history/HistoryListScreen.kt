@@ -23,13 +23,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.main.MainAction
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.main.components.CheklySearchField
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
+import com.nordix.chekly.main.components.monthName
 import com.nordix.chekly.main.states.EmptyStateView
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
@@ -76,9 +79,10 @@ fun HistoryListScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val selectedMonthName = monthName(state.selectedMonthIndex)
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
-            periodText = state.periodText,
+            periodText = stringResource(R.string.period_month_year, selectedMonthName, state.selectedYear),
             onPrevClick = onPrevMonthClick,
             onNextClick = onNextMonthClick,
             onProfileClick = onProfileClick,
@@ -110,7 +114,6 @@ fun HistoryListScreen(
 
             item {
                 HistoryCategoryFilters(
-                    categories = state.availableCategories,
                     selectedCategory = state.selectedCategory,
                     onCategorySelect = onCategorySelect
                 )
@@ -128,14 +131,14 @@ fun HistoryListScreen(
                 HistoryListResult.Loading -> item { LoadingStateView() }
                 is HistoryListResult.Error -> item {
                     ErrorStateView(
-                        message = result.message,
+                        message = stringResource(result.messageRes),
                         buttonText = stringResource(R.string.button_retry),
                         onRetryClick = onRetry
                     )
                 }
                 HistoryListResult.Empty -> item {
                     EmptyStateView(
-                        monthName = state.selectedMonth,
+                        monthName = selectedMonthName,
                         year = state.selectedYear,
                         onAddReceiptClick = onAddReceiptClick,
                         modifier = itemPadding
@@ -149,7 +152,7 @@ fun HistoryListScreen(
                         BudgetLimitsCard(
                             totalSpentRub = result.totalSpentRub,
                             limits = result.limits,
-                            limitsError = result.limitsError,
+                            limitsErrorRes = result.limitsErrorRes,
                             selectedCategory = state.selectedCategory,
                             onRetry = onRetry,
                             modifier = itemPadding
@@ -169,7 +172,6 @@ fun HistoryListScreen(
 
 @Composable
 private fun HistoryCategoryFilters(
-    categories: List<String>,
     selectedCategory: String?,
     onCategorySelect: (String?) -> Unit
 ) {
@@ -185,11 +187,11 @@ private fun HistoryCategoryFilters(
                 label = { Text(stringResource(R.string.button_see_all)) }
             )
         }
-        items(categories) { category ->
+        items(ReceiptCategory.entries) { category ->
             FilterChip(
-                selected = selectedCategory == category,
-                onClick = { onCategorySelect(category) },
-                label = { Text(category) }
+                selected = selectedCategory == category.storedName,
+                onClick = { onCategorySelect(category.storedName) },
+                label = { Text(stringResource(category.nameRes)) }
             )
         }
     }
@@ -202,7 +204,9 @@ private fun EmptySearchView(
 ) {
     val message = when {
         result.query.isNotBlank() -> stringResource(R.string.history_no_matches_query, result.query)
-        result.selectedCategory != null -> stringResource(R.string.history_no_matches_category, result.selectedCategory)
+        result.selectedCategory != null -> {
+            stringResource(R.string.history_no_matches_category, categoryLabel(result.selectedCategory))
+        }
         else -> stringResource(R.string.history_no_matches)
     }
     Column(

@@ -1,5 +1,6 @@
 package com.nordix.chekly.history.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
 import com.nordix.chekly.data.MonthlyBudgetLimits
+import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 
@@ -23,19 +25,19 @@ import java.text.NumberFormat
 internal fun BudgetLimitsCard(
     totalSpentRub: Long,
     limits: MonthlyBudgetLimits?,
-    limitsError: String?,
+    @StringRes limitsErrorRes: Int?,
     selectedCategory: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (limitsError != null) {
+    if (limitsErrorRes != null) {
         Card(
             modifier = modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         ) {
             Column(modifier = Modifier.padding(CheklyDimens.SpacingMedium)) {
                 Text(
-                    text = limitsError,
+                    text = stringResource(limitsErrorRes),
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 TextButton(
@@ -52,15 +54,17 @@ internal fun BudgetLimitsCard(
     }
     if (limits == null) return
 
+    val category = selectedCategory?.let(ReceiptCategory::fromStoredName)
     val limitRub = if (selectedCategory == null) {
         limits.totalLimitRub
     } else {
-        limits.byCategory[selectedCategory]
+        category?.let { limits.byCategory[it] }
     }
     val title = if (selectedCategory == null) {
         stringResource(R.string.history_budget_month)
     } else {
-        stringResource(R.string.history_budget_category, selectedCategory)
+        val name = category?.let { stringResource(it.nameRes) } ?: selectedCategory
+        stringResource(R.string.history_budget_category, name)
     }
 
     Card(modifier = modifier.fillMaxWidth()) {

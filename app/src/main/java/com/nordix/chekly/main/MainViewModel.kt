@@ -1,10 +1,14 @@
 package com.nordix.chekly.main
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nordix.chekly.R
+import com.nordix.chekly.data.MONTHS_PER_YEAR
 import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.selectableHistoryYears
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,14 +20,16 @@ private const val KEY_MONTH_INDEX = "saved_month_index"
 private const val KEY_YEAR = "saved_year"
 
 class MainViewModel(
+    private val application: Application,
     private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
+) : AndroidViewModel(application) {
 
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
         ?.let { runCatching { AppTab.valueOf(it) }.getOrNull() }
         ?: AppTab.HOME
-    private val initialMonth = savedStateHandle.get<Int>(KEY_MONTH_INDEX) ?: 9
-    private val initialYear = savedStateHandle.get<Int>(KEY_YEAR) ?: 2026
+    private val defaultPeriod = SelectedPeriod()
+    private val initialMonth = savedStateHandle.get<Int>(KEY_MONTH_INDEX) ?: defaultPeriod.monthIndex
+    private val initialYear = savedStateHandle.get<Int>(KEY_YEAR) ?: defaultPeriod.year
 
     private val _uiState = MutableStateFlow(
         MainUiState(
@@ -65,26 +71,27 @@ class MainViewModel(
                 _uiState.update { it.copy(isMonthPickerVisible = false) }
             }
             is MainAction.SelectPeriod -> {
-                val monthIndex = allMonths.indexOf(action.monthName).takeIf { it >= 0 } ?: 0
-                val year = action.year.coerceIn(1970, 2100)
+                val months = application.resources.getStringArray(R.array.month_names)
+                val monthIndex = action.monthIndex.takeIf { it in months.indices } ?: months.indices.first
+                val year = action.year.coerceIn(selectableHistoryYears)
                 updatePeriod(
                     monthIndex = monthIndex,
                     year = year,
-                    userMessage = "Выбран период: ${allMonths[monthIndex]} $year"
+                    userMessage = application.getString(R.string.home_period_selected, months[monthIndex], year)
                 )
             }
             is MainAction.ReceiptClicked -> {
                 val receipt = ReceiptRepository.getReceiptById(action.receiptId)
-                val shopTitle = receipt?.shopName ?: "ID ${action.receiptId}"
+                val shopTitle = receipt?.shopName ?: application.getString(R.string.receipt_id_label, action.receiptId)
                 _uiState.update {
-                    it.copy(userMessage = "Чек из магазина «$shopTitle»")
+                    it.copy(userMessage = application.getString(R.string.home_receipt_shop, shopTitle))
                 }
             }
             MainAction.Retry -> {
                 updatePeriod(
-                    monthIndex = 9,
-                    year = 2026,
-                    userMessage = "Данные успешно обновлены"
+                    monthIndex = defaultPeriod.monthIndex,
+                    year = defaultPeriod.year,
+                    userMessage = application.getString(R.string.home_data_refreshed)
                 )
                 selectTab(AppTab.HOME)
             }
@@ -103,9 +110,9 @@ class MainViewModel(
 
     private fun shiftMonth(delta: Int) {
         val current = _uiState.value
-        val totalMonths = current.selectedYear * 12 + current.selectedMonthIndex + delta
-        val newYear = totalMonths / 12
-        val newMonth = totalMonths.mod(12)
+        val totalMonths = current.selectedYear * MONTHS_PER_YEAR + current.selectedMonthIndex + delta
+        val newYear = totalMonths / MONTHS_PER_YEAR
+        val newMonth = totalMonths.mod(MONTHS_PER_YEAR)
         updatePeriod(monthIndex = newMonth, year = newYear)
     }
 
@@ -130,11 +137,9 @@ class MainViewModel(
     }
 
     private fun evaluateResult(monthIndex: Int, year: Int): MainResult {
-        return when {
-            monthIndex == 8 && year == 2026 -> MainResult.Loading
-            monthIndex == 7 && year == 2026 -> MainResult.Error(
-                message = "Не удалось загрузить чеки за август 2026."
-            )
+        return when (SelectedPeriod(monthIndex, year)) {
+            SelectedPeriod.demoLoading -> MainResult.Loading
+            SelectedPeriod.demoFailure -> MainResult.Error(R.string.home_demo_period_error)
             else -> {
                 val monthReceipts = ReceiptRepository.receipts.value.filter {
                     it.monthIndex == monthIndex && it.year == year

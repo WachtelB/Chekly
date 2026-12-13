@@ -1,8 +1,10 @@
 package com.nordix.chekly.challenge
 
+import android.app.Application
 import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
+import com.nordix.chekly.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,8 +15,9 @@ private const val KEY_ACCEPTED = "deeplink_accepted"
 private const val KEY_NOTE = "deeplink_note"
 
 class ChallengeViewModel(
+    private val application: Application,
     private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(
         ChallengeUiState(
@@ -53,7 +56,7 @@ class ChallengeViewModel(
                     if (currentResult is ChallengeResult.Content) {
                         current.copy(
                             result = currentResult.copy(accepted = true),
-                            userMessage = "Челлендж «${currentResult.challenge.category}» принят!"
+                            userMessage = application.getString(R.string.challenge_accepted_category, currentResult.challenge.category)
                         )
                     } else current
                 }
@@ -64,7 +67,7 @@ class ChallengeViewModel(
                 _uiState.update {
                     it.copy(
                         result = parseUriToResult(uri, accepted),
-                        userMessage = "Повторная проверка ссылки выполнена"
+                        userMessage = application.getString(R.string.challenge_retried)
                     )
                 }
             }
@@ -87,7 +90,7 @@ class ChallengeViewModel(
                 ChallengeResult.Content(challenge = parseResult.challenge, accepted = accepted)
             }
             is ChallengeParseResult.Failure -> {
-                ChallengeResult.Error("Некорректная или повреждённая ссылка челленджа")
+                ChallengeResult.Error(R.string.challenge_invalid)
             }
         }
     }

@@ -32,7 +32,7 @@ fun CheklyBottomBar(
     modifier: Modifier = Modifier
 ) {
     val fontScale = LocalConfiguration.current.fontScale
-    val showLabels = fontScale < 1.5f
+    val showLabels = fontScale < CheklyDimens.LargeFontScale
 
     val homeLabel = stringResource(R.string.nav_home)
     val historyLabel = stringResource(R.string.nav_history)

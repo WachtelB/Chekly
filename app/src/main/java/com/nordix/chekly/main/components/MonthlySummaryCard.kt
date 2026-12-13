@@ -18,10 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nordix.chekly.R
 import com.nordix.chekly.main.CategoryExpense
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
+
+private val minSideBySideWidth = 380.dp
 
 @Composable
 fun MonthlySummaryCard(
@@ -39,7 +44,7 @@ fun MonthlySummaryCard(
                 .fillMaxWidth()
                 .padding(CheklyDimens.CardPadding)
         ) {
-            val stackVertically = isLargeFont || maxWidth < 380.dp
+            val stackVertically = isLargeFont || maxWidth < minSideBySideWidth
 
             if (stackVertically) {
                 Column(
@@ -97,7 +102,7 @@ private fun CategoryLegend(
                         .background(category.color)
                 )
                 Text(
-                    text = category.name,
+                    text = categoryLabel(category.name),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -105,7 +110,7 @@ private fun CategoryLegend(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "$formattedAmount ₽",
+                    text = stringResource(R.string.formatted_amount_rub, formattedAmount),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
