@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -15,10 +16,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-internal class ReceiptPhotoRequests(
-    private val activity: ComponentActivity,
-    private val viewModel: AddReceiptViewModel
-) {
+internal class ReceiptPhotoRequests(private val activity: ComponentActivity) {
+    private val viewModel by activity.viewModels<AddReceiptViewModel>()
+
     private val permissions = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED)
         Build.VERSION.SDK_INT >= 33 -> arrayOf(READ_MEDIA_IMAGES)
@@ -35,6 +35,10 @@ internal class ReceiptPhotoRequests(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         viewModel.onPhotoPicked(uri?.toString())
+    }
+
+    fun onPermission() {
+        viewModel.onAction(AddReceiptAction.PickPhoto)
     }
 
     fun observe() {

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nordix.chekly.addreceipt.AddReceiptScreenContainer
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
 import com.nordix.chekly.main.AppTab
@@ -22,22 +23,16 @@ import com.nordix.chekly.main.components.CheklyBottomBar
 import com.nordix.chekly.main.components.MonthPickerBottomSheet
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
-import com.nordix.chekly.addreceipt.AddReceiptScreen
-import com.nordix.chekly.addreceipt.AddReceiptViewModel
 
 @Composable
 internal fun MainScreenContainer(
     onShareChallenge: (Challenge) -> Unit,
-    addReceiptViewModel: AddReceiptViewModel,
+    onPermission: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(uiState.currentTab) {
-        if (uiState.currentTab != AppTab.ADD) addReceiptViewModel.reset()
-    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -61,6 +56,13 @@ internal fun MainScreenContainer(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            AddReceiptScreenContainer(
+                visible = uiState.currentTab == AppTab.ADD,
+                onPermission = onPermission,
+                onSave = viewModel::onAction,
+                onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
+            )
+
             when (uiState.currentTab) {
                 AppTab.HOME -> {
                     MainScreen(
@@ -71,15 +73,7 @@ internal fun MainScreenContainer(
                 AppTab.HISTORY -> {
                     LoadingStateView()
                 }
-                AppTab.ADD -> {
-                    val addReceiptState by addReceiptViewModel.uiState.collectAsStateWithLifecycle()
-                    AddReceiptScreen(
-                        state = addReceiptState,
-                        onAction = addReceiptViewModel::onAction,
-                        onSave = { addReceiptViewModel.saveAction()?.let(viewModel::onAction) },
-                        onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
-                    )
-                }
+                AppTab.ADD -> Unit
                 AppTab.BUDGET -> {
                     ErrorStateView(
                         onRetryClick = { viewModel.onAction(MainAction.Retry) }

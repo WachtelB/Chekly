@@ -15,16 +15,46 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
-internal fun AddReceiptScreen(
+internal fun AddReceiptScreenContainer(
+    visible: Boolean,
+    onPermission: () -> Unit,
+    onSave: (MainAction.SaveReceipt) -> Unit,
+    onCancel: () -> Unit,
+    viewModel: AddReceiptViewModel = viewModel()
+) {
+    LaunchedEffect(visible) {
+        if (!visible) viewModel.reset()
+    }
+
+    if (visible) {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        AddReceiptScreen(
+            state = state,
+            onAction = viewModel::onAction,
+            onPermission = onPermission,
+            onSave = { viewModel.saveAction()?.let(onSave) },
+            onCancel = onCancel
+        )
+    }
+}
+
+@Composable
+private fun AddReceiptScreen(
     state: AddReceiptUiState,
     onAction: (AddReceiptAction) -> Unit,
+    onPermission: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -67,7 +97,7 @@ internal fun AddReceiptScreen(
             photoUri = state.photoUri,
             permissionDenied = state.photoPermissionDenied,
             enabled = state.photoStep == ReceiptPhotoStep.Idle,
-            onPickPhoto = { onAction(AddReceiptAction.PickPhoto) },
+            onPickPhoto = onPermission,
             onRemovePhoto = { onAction(AddReceiptAction.RemovePhoto) }
         )
         Button(
