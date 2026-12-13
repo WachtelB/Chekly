@@ -10,7 +10,10 @@ data class Receipt(
     val shopName: String,
     val category: String,
     val amountRub: Long,
-    val dateText: String
+    val dateText: String,
+    val monthIndex: Int = 9,
+    val year: Int = 2026,
+    val photoUri: String? = null
 )
 
 @Immutable
