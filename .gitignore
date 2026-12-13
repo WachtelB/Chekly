@@ -36,5 +36,4 @@ signing.properties
 /demo-api/receipts.local.json
 /demo-api/.receipts-*.tmp
 
-/app/src/androidTest/java/com/nordix/chekly/Lab7HistorySmokeTest.kt
 /local-tests/
