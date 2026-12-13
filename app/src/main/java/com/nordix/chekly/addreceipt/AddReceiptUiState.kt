@@ -26,4 +26,3 @@ internal enum class ReceiptPhotoStep {
     OpenPicker,
     WaitingForPhoto
 }
-

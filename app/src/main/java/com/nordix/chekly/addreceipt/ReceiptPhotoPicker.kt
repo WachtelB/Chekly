@@ -13,17 +13,14 @@ import com.nordix.chekly.R
 @Composable
 internal fun ReceiptPhotoPicker(
     photoUri: String?,
-    permissionDenied: Boolean,
-    enabled: Boolean,
+    permissionDenied: Boolean = false,
+    enabled: Boolean = true,
     onPickPhoto: () -> Unit,
     onRemovePhoto: () -> Unit
 ) {
-    Text(
-        text = stringResource(
-            if (photoUri == null) R.string.receipt_photo_hint else R.string.receipt_photo_attached
-        ),
-        style = MaterialTheme.typography.bodyMedium
-    )
+    if (photoUri == null) {
+        Text(stringResource(R.string.receipt_photo_hint), style = MaterialTheme.typography.bodyMedium)
+    }
     OutlinedButton(
         onClick = onPickPhoto,
         enabled = enabled,
