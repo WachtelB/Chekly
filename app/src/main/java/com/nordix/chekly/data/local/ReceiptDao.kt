@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -29,6 +31,30 @@ internal abstract class ReceiptDao {
     @Query("UPDATE history_sync SET invalidated = 1 WHERE year = :year AND monthIndex = :monthIndex")
     protected abstract suspend fun invalidateSync(year: Int, monthIndex: Int)
 
+    @Transaction
+    @Query("SELECT * FROM receipts WHERE id = :id")
+    protected abstract suspend fun readReceipt(id: String): ReceiptWithItems?
+
+    @Query("SELECT receiptId, MAX(conflicted) AS conflicted FROM pending_receipt_changes GROUP BY receiptId")
+    abstract fun observeChanges(): Flow<List<PendingReceiptStatus>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_receipt_changes WHERE receiptId = :id)")
+    abstract suspend fun hasPendingChange(id: String): Boolean
+
+    @Query("""SELECT * FROM pending_receipt_changes
+        WHERE receiptId NOT IN (SELECT receiptId FROM pending_receipt_changes WHERE conflicted = 1)
+        ORDER BY id""")
+    abstract suspend fun pendingChanges(): List<PendingReceiptChangeEntity>
+
+    @Insert
+    protected abstract suspend fun enqueue(change: PendingReceiptChangeEntity)
+
+    @Query("DELETE FROM pending_receipt_changes WHERE id = :changeId")
+    protected abstract suspend fun deleteChange(changeId: Long)
+
+    @Query("UPDATE pending_receipt_changes SET conflicted = 1 WHERE id = :changeId")
+    abstract suspend fun markConflict(changeId: Long)
+
     @Query("SELECT version FROM receipts WHERE id = :id")
     protected abstract suspend fun versionOf(id: String): Long?
 
@@ -43,11 +69,10 @@ internal abstract class ReceiptDao {
 
     @Transaction
     open suspend fun saveAll(receipts: List<ReceiptWithItems>) {
-        for ((receipt, items) in receipts) {
-            if ((versionOf(receipt.id) ?: 0L) > receipt.version) continue
-            writeReceipt(receipt)
-            deleteItems(receipt.id)
-            writeItems(items)
+        for (row in receipts) {
+            val receipt = row.receipt
+            if (hasPendingChange(receipt.id) || (versionOf(receipt.id) ?: 0L) > receipt.version) continue
+            replaceReceipt(row)
         }
     }
 
@@ -58,8 +83,42 @@ internal abstract class ReceiptDao {
     }
 
     @Transaction
-    open suspend fun saveEditedReceipt(receipt: ReceiptWithItems) {
+    open suspend fun saveLocalChange(
+        receipt: ReceiptWithItems,
+        change: PendingReceiptChangeEntity
+    ): ReceiptWithItems {
+        val current = readReceipt(receipt.receipt.id)
+        val saved = if (change.isCreation) {
+            if (current != null) {
+                if (current.receipt != receipt.receipt || current.items.sortedBy { it.position } != receipt.items) {
+                    throw ReceiptRequestException(ReceiptRequestError.Conflict)
+                }
+                return current
+            }
+            receipt
+        } else {
+            if (current == null) throw ReceiptRequestException(ReceiptRequestError.NotFound)
+            if (current.receipt.version != receipt.receipt.version) {
+                throw ReceiptRequestException(ReceiptRequestError.Conflict)
+            }
+            receipt.copy(receipt = receipt.receipt.copy(version = receipt.receipt.version + 1))
+        }
+        replaceReceipt(saved)
+        enqueue(change)
+        invalidateSync(saved.receipt.year, saved.receipt.monthIndex)
+        return saved
+    }
+
+    @Transaction
+    open suspend fun confirmChange(changeId: Long, receipt: ReceiptWithItems) {
+        deleteChange(changeId)
         saveAll(listOf(receipt))
         invalidateSync(receipt.receipt.year, receipt.receipt.monthIndex)
+    }
+
+    private suspend fun replaceReceipt(receipt: ReceiptWithItems) {
+        writeReceipt(receipt.receipt)
+        deleteItems(receipt.receipt.id)
+        writeItems(receipt.items)
     }
 }

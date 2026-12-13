@@ -6,6 +6,7 @@ import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.ReceiptPage
 import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.freshForMillis
 import com.nordix.chekly.data.model.matchesQuery
 import com.nordix.chekly.data.model.sortedForHistory
@@ -26,19 +27,22 @@ internal sealed interface HistoryRefreshState {
 internal suspend fun HistorySearchParams.toUiState(
     receipts: List<Receipt>,
     refresh: HistoryRefreshState,
-    now: Long
+    now: Long,
+    statuses: Map<String, ReceiptSyncStatus> = emptyMap()
 ): HistoryUiState {
     val lastSync = when (refresh) {
         is HistoryRefreshState.Loading -> refresh.sync?.syncedAtMillis
         is HistoryRefreshState.Ready -> refresh.syncedAtMillis
         is HistoryRefreshState.Failed -> refresh.lastSync?.syncedAtMillis
     }
+    val syncStatus = receipts.mapNotNull { statuses[it.id] }.maxOrNull() ?: ReceiptSyncStatus.Synced
     val state = HistoryUiState(
         selectedCategory = category,
         sortOrder = sortOrder,
         selectedMonthIndex = period.monthIndex,
         selectedYear = period.year,
         lastSyncedAtMillis = lastSync,
+        syncStatus = syncStatus,
         refreshing = refresh is HistoryRefreshState.Loading
     )
     val ready = refresh as? HistoryRefreshState.Ready
@@ -57,10 +61,12 @@ internal suspend fun HistorySearchParams.toUiState(
     if (refresh is HistoryRefreshState.Loading && matching.isEmpty()) return state
 
     val nextCursor = ready?.page?.nextCursor
+    val totalSpent = ready?.page?.totalSpentRub?.takeIf { syncStatus == ReceiptSyncStatus.Synced }
+        ?: categoryReceipts.sumOf { it.amountRub }
     val result = when {
         matching.isNotEmpty() || nextCursor != null -> HistoryListResult.Content(
             receipts = matching,
-            totalSpentRub = ready?.page?.totalSpentRub ?: categoryReceipts.sumOf { it.amountRub },
+            totalSpentRub = totalSpent,
             limits = ready?.limits,
             limitsLoadFailed = ready != null && ready.limits == null,
             nextCursor = nextCursor,

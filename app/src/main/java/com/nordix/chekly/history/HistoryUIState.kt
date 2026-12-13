@@ -6,6 +6,7 @@ import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.normalizeForSearch
 import com.nordix.chekly.main.components.allMonths
@@ -57,7 +58,8 @@ data class HistoryUiState(
     val savedReceipts: SavedReceiptsNotice? = null,
     val lastSyncedAtMillis: Long? = null,
     val refreshing: Boolean = false,
-    val sortSaveFailed: Boolean = false
+    val sortSaveFailed: Boolean = false,
+    val syncStatus: ReceiptSyncStatus = ReceiptSyncStatus.Synced
 ) {
     val selectedMonth: String
         get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }

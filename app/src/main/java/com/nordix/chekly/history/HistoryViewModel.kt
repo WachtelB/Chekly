@@ -109,8 +109,8 @@ class HistoryViewModel(
         val refreshStates = networkAvailable.flatMapLatest { online ->
             if (online) refreshes.flatMapLatest { refreshHistory(params, it) } else receipts.offlineHistory(params)
         }
-        combine(receipts.observeForPeriod(params.period), refreshStates) { local, refresh ->
-            withContext(defaultDispatcher) { params.toUiState(local, refresh, now()) }
+        combine(receipts.observeForPeriod(params.period), refreshStates, receipts.observeSyncStatuses()) { local, refresh, statuses ->
+            withContext(defaultDispatcher) { params.toUiState(local, refresh, now(), statuses) }
         }
     }.onStart { emit(currentLoadingState()) }
 

@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistoryPageFooter
 import com.nordix.chekly.history.components.HistoryRefreshControls
@@ -154,6 +155,15 @@ fun HistoryListScreen(
                 item {
                     SavedReceiptsBanner(saved, state.retryBlocked, onRetry, { showTokenDialog = true }, itemPadding)
                 }
+            }
+
+            val syncNotice = when (state.syncStatus) {
+                ReceiptSyncStatus.Pending -> R.string.history_sync_pending
+                ReceiptSyncStatus.Conflict -> R.string.history_sync_conflict
+                ReceiptSyncStatus.Synced -> null
+            }
+            if (syncNotice != null) {
+                item { Text(stringResource(syncNotice), modifier = itemPadding) }
             }
 
             when (val result = state.result) {

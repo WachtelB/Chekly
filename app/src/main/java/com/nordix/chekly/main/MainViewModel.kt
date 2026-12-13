@@ -44,7 +44,7 @@ class MainViewModel(
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
         ?.let { runCatching { AppTab.valueOf(it) }.getOrNull() }
         ?: AppTab.HOME
-    private val defaultPeriod = SelectedPeriod()
+    private val defaultPeriod = periods.selectedPeriod.value
     private val initialMonth = savedStateHandle.get<Int>(KEY_MONTH_INDEX) ?: defaultPeriod.monthIndex
     private val initialYear = savedStateHandle.get<Int>(KEY_YEAR) ?: defaultPeriod.year
     private val reload = MutableStateFlow(0)
@@ -176,7 +176,8 @@ class MainViewModel(
             }
         }.catch { error ->
             if (error !is IOException) throw error
-            emit(MainResult.Error((error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable))
+            val failure = (error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+            emit(MainResult.Error(failure))
         }.collect { result -> _uiState.update { it.copy(result = result) } }
     }
 

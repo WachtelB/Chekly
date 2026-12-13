@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
@@ -38,14 +39,18 @@ internal class ReceiptDetailViewModel(
         loadJob?.cancel()
         _state.value = ReceiptDetailState.Loading
         loadJob = viewModelScope.launch {
-            combine(receipts.observeReceipt(id), refreshError(id), photos.updates) { receipt, error, revision ->
+            combine(
+                receipts.observeReceipt(id), refreshError(id), photos.updates, receipts.observeSyncStatuses()
+            ) { receipt, error, revision, statuses ->
+                val syncStatus = statuses[id] ?: ReceiptSyncStatus.Synced
+                val serverRejected = error == ReceiptRequestError.Unauthorized || error == ReceiptRequestError.NotFound
                 when {
-                    receipt != null && error != ReceiptRequestError.Unauthorized &&
-                        error != ReceiptRequestError.NotFound -> ReceiptDetailState.Content(
+                    receipt != null && (!serverRejected || syncStatus != ReceiptSyncStatus.Synced) -> ReceiptDetailState.Content(
                             receipt = receipt,
                             stale = error != null,
                             photoUri = photos.find(id),
-                            photoRevision = revision
+                            photoRevision = revision,
+                            syncStatus = syncStatus
                         )
                     error != null -> ReceiptDetailState.Error(error)
                     else -> ReceiptDetailState.Loading

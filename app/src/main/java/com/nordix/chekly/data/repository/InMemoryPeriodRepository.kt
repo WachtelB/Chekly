@@ -4,7 +4,7 @@ import com.nordix.chekly.data.model.SelectedPeriod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal class InMemoryPeriodRepository(initialPeriod: SelectedPeriod = SelectedPeriod()) : PeriodRepository {
+internal class InMemoryPeriodRepository(initialPeriod: SelectedPeriod = SelectedPeriod.current()) : PeriodRepository {
     private val period = MutableStateFlow(initialPeriod)
     override val selectedPeriod = period.asStateFlow()
 

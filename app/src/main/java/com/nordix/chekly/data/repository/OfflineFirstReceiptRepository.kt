@@ -1,6 +1,7 @@
 package com.nordix.chekly.data.repository
 
 import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.PendingReceiptChange
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptPage
 import com.nordix.chekly.data.model.ReceiptRequestError
@@ -8,6 +9,7 @@ import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.model.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.toReceiptPage
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,6 +23,13 @@ internal class OfflineFirstReceiptRepository(
     private var sequence = 0L
     private val lastMutations = mutableMapOf<SelectedPeriod, Long>()
     private val savedRefreshes = mutableMapOf<SyncKey, Long>()
+    private val synchronization = ReceiptSynchronization(remote, local, ::confirmChange)
+
+    fun startSynchronization(scope: CoroutineScope) = synchronization.start(scope)
+
+    fun requestSync() = synchronization.requestSync()
+
+    override fun observeSyncStatuses() = local.observeChanges()
 
     override fun observeForPeriod(period: SelectedPeriod) = local.observeForPeriod(period)
 
@@ -58,20 +67,20 @@ internal class OfflineFirstReceiptRepository(
     }
 
     override suspend fun refreshReceipt(id: String) {
+        if (local.hasPendingChange(id)) return
         val receipt = remote.loadReceipt(id)
         local.store(listOf(receipt))
     }
 
     override suspend fun loadReceipt(id: String): Receipt {
+        observeReceipt(id).first()?.let { return it }
         refreshReceipt(id)
-        return readReceipt(id)
+        return observeReceipt(id).first() ?: throw ReceiptRequestException(ReceiptRequestError.NotFound)
     }
 
-    override suspend fun saveReceipt(receipt: Receipt): Receipt =
-        storeMutation(remote.saveReceipt(receipt))
+    override suspend fun saveReceipt(receipt: Receipt): Receipt = storeLocalChange(receipt, isCreation = false)
 
-    override suspend fun createReceipt(receipt: Receipt): Receipt =
-        storeMutation(remote.createReceipt(receipt))
+    override suspend fun createReceipt(receipt: Receipt): Receipt = storeLocalChange(receipt, isCreation = true)
 
     private suspend fun nextSequence(): Long = cacheWrites.withLock { ++sequence }
 
@@ -88,16 +97,24 @@ internal class OfflineFirstReceiptRepository(
         }
     }
 
-    private suspend fun storeMutation(saved: Receipt): Receipt {
-        cacheWrites.withLock {
-            local.storeChangedReceipt(saved)
-            lastMutations[SelectedPeriod(saved.monthIndex, saved.year)] = ++sequence
+    private suspend fun storeLocalChange(receipt: Receipt, isCreation: Boolean): Receipt {
+        val saved = cacheWrites.withLock {
+            local.saveLocalChange(receipt, isCreation).also { markChanged(it) }
         }
-        return readReceipt(saved.id)
+        synchronization.requestSync()
+        return saved
     }
 
-    private suspend fun readReceipt(id: String): Receipt =
-        observeReceipt(id).first() ?: throw ReceiptRequestException(ReceiptRequestError.NotFound)
+    private suspend fun confirmChange(change: PendingReceiptChange, receipt: Receipt) {
+        cacheWrites.withLock {
+            local.confirmChange(change, receipt)
+            markChanged(receipt)
+        }
+    }
+
+    private fun markChanged(receipt: Receipt) {
+        lastMutations[SelectedPeriod(receipt.monthIndex, receipt.year)] = ++sequence
+    }
 
     private data class SyncKey(
         val period: SelectedPeriod,

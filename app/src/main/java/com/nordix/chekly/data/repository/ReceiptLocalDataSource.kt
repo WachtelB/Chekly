@@ -1,6 +1,8 @@
 package com.nordix.chekly.data.repository
 
 import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.PendingReceiptChange
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
@@ -19,5 +21,10 @@ internal interface ReceiptLocalDataSource {
         sortOrder: ReceiptSortOrder,
         sync: HistorySync
     )
-    suspend fun storeChangedReceipt(receipt: Receipt)
+    fun observeChanges(): Flow<Map<String, ReceiptSyncStatus>>
+    suspend fun hasPendingChange(id: String): Boolean
+    suspend fun saveLocalChange(receipt: Receipt, isCreation: Boolean): Receipt
+    suspend fun pendingChanges(): List<PendingReceiptChange>
+    suspend fun confirmChange(change: PendingReceiptChange, receipt: Receipt)
+    suspend fun markConflict(change: PendingReceiptChange)
 }

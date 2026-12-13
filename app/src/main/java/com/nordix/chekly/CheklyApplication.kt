@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.room.Room
 import com.nordix.chekly.data.local.DataStoreHistorySettingsRepository
 import com.nordix.chekly.data.local.MIGRATION_1_2
+import com.nordix.chekly.data.local.MIGRATION_2_3
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
 import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
@@ -21,12 +22,16 @@ import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 
 private const val HISTORY_TOKEN = "chekly-demo"
 private const val NETWORK_LOG_TAG = "CheklyNetwork"
 
 class CheklyApplication : Application() {
+    private val synchronizationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val historyToken = AtomicReference(HISTORY_TOKEN)
 
     internal val periods: PeriodRepository by lazy { InMemoryPeriodRepository() }
@@ -46,16 +51,19 @@ class CheklyApplication : Application() {
                 this,
                 ReceiptDatabase::class.java,
                 noBackupFilesDir.resolve("history_cache.db").absolutePath
-            ).addMigrations(MIGRATION_1_2).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
             val remote = KtorReceiptRemoteDataSource(
                 clientProvider = { createHistoryHttpClient(baseUrl, tokenProvider = historyToken::get) },
                 logRequest = { message -> if (BuildConfig.DEBUG) Log.d(NETWORK_LOG_TAG, message) }
             )
-            OfflineFirstReceiptRepository(remote, RoomReceiptLocalDataSource(database.receiptDao()))
+            OfflineFirstReceiptRepository(remote, RoomReceiptLocalDataSource(database.receiptDao())).also {
+                it.startSynchronization(synchronizationScope)
+            }
         }
     }
 
     internal fun updateHistoryToken(token: String) {
         historyToken.set(token)
+        (receipts as? OfflineFirstReceiptRepository)?.requestSync()
     }
 }

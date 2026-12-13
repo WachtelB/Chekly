@@ -1,12 +1,15 @@
 package com.nordix.chekly.data.local
 
 import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.PendingReceiptChange
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.ReceiptLocalDataSource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
 internal class RoomReceiptLocalDataSource(private val dao: ReceiptDao) : ReceiptLocalDataSource {
     override fun observeForPeriod(period: SelectedPeriod) =
@@ -48,7 +51,26 @@ internal class RoomReceiptLocalDataSource(private val dao: ReceiptDao) : Receipt
         ))
     }
 
-    override suspend fun storeChangedReceipt(receipt: Receipt) {
-        dao.saveEditedReceipt(receipt.toLocal())
+    override fun observeChanges() = dao.observeChanges().map { changes ->
+        changes.associate { (receiptId, conflicted) ->
+            receiptId to if (conflicted) ReceiptSyncStatus.Conflict else ReceiptSyncStatus.Pending
+        }
+    }.distinctUntilChanged()
+
+    override suspend fun hasPendingChange(id: String) = dao.hasPendingChange(id)
+
+    override suspend fun saveLocalChange(receipt: Receipt, isCreation: Boolean) = dao.saveLocalChange(
+        receipt.toLocal(),
+        PendingReceiptChangeEntity(receiptId = receipt.id, payload = Json.encodeToString(receipt), isCreation = isCreation)
+    ).toDomain()
+
+    override suspend fun pendingChanges() = dao.pendingChanges().map { it.toDomain() }
+
+    override suspend fun confirmChange(change: PendingReceiptChange, receipt: Receipt) {
+        dao.confirmChange(change.id, receipt.toLocal())
+    }
+
+    override suspend fun markConflict(change: PendingReceiptChange) {
+        dao.markConflict(change.id)
     }
 }

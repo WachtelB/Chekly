@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -55,6 +56,7 @@ fun ReceiptDetailScreenContainer(
             stale = result.stale,
             photoUri = result.photoUri,
             photoRevision = result.photoRevision,
+            syncStatus = result.syncStatus,
             allowEdit = allowEdit,
             onEditClick = { onEditClick(receiptId) },
             onBackClick = onBackClick,
@@ -76,6 +78,7 @@ private fun ReceiptDetailScreen(
     stale: Boolean,
     photoUri: String?,
     photoRevision: Long,
+    syncStatus: ReceiptSyncStatus,
     allowEdit: Boolean,
     onEditClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -113,9 +116,12 @@ private fun ReceiptDetailScreen(
             }
         }
 
-        if (stale) {
-            Text(stringResource(R.string.history_cache_stale), style = MaterialTheme.typography.bodyMedium)
+        val notice = when (syncStatus) {
+            ReceiptSyncStatus.Conflict -> R.string.receipt_sync_conflict
+            ReceiptSyncStatus.Pending -> R.string.receipt_sync_pending
+            ReceiptSyncStatus.Synced -> if (stale) R.string.history_cache_stale else null
         }
+        notice?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
 
         Card(
             modifier = Modifier.fillMaxWidth(),

@@ -57,7 +57,9 @@ internal fun ReceiptRepository.observeRefreshedPeriods(
         }
 
         initialCacheRead.await()
-        val refreshError = refreshPeriods(uniquePeriods, forceRefresh, now)
+        val refreshError = refreshPeriods(uniquePeriods, forceRefresh, now).takeUnless { failure ->
+            (failure as? ReceiptRequestException)?.error == ReceiptRequestError.Offline
+        }
         cache.cancelAndJoin()
 
         snapshots.collect { receipts ->

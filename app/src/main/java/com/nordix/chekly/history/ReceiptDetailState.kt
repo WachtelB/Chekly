@@ -2,6 +2,7 @@ package com.nordix.chekly.history
 
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 
 internal sealed interface ReceiptDetailState {
     data object Loading : ReceiptDetailState
@@ -9,7 +10,8 @@ internal sealed interface ReceiptDetailState {
         val receipt: Receipt,
         val stale: Boolean = false,
         val photoUri: String? = null,
-        val photoRevision: Long = 0L
+        val photoRevision: Long = 0L,
+        val syncStatus: ReceiptSyncStatus = ReceiptSyncStatus.Synced
     ) : ReceiptDetailState
     data class Error(val error: ReceiptRequestError) : ReceiptDetailState
 }
