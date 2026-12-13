@@ -40,6 +40,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.nordix.chekly.R
+import com.nordix.chekly.budget.BudgetScreenContainer
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
 import com.nordix.chekly.history.HistoryListScreenContainer
@@ -247,7 +248,12 @@ fun MainScreenContainer(
                         )
                     }
 
-                    AppTab.ADD, AppTab.BUDGET -> {
+                    AppTab.BUDGET -> BudgetScreenContainer(
+                        onBack = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) },
+                        onMainAction = viewModel::onAction
+                    )
+
+                    AppTab.ADD -> {
                         ErrorStateView(
                             onRetryClick = { viewModel.onAction(MainAction.Retry) }
                         )

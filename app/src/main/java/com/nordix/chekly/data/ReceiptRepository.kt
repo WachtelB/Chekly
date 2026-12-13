@@ -9,12 +9,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.text.ParsePosition
-import java.text.SimpleDateFormat
 import kotlin.time.Duration.Companion.milliseconds
 
 private val demoReceiptSearchDelay = 350.milliseconds
 private val demoFilterErrorQueries = setOf("error", "ошибка")
-private const val RECEIPT_DATE_PATTERN = "d MMM yyyy, HH:mm"
 
 object ReceiptRepository : ReceiptsDataSource {
     private val _receipts = MutableStateFlow(sampleReceipts)
@@ -70,8 +68,7 @@ object ReceiptRepository : ReceiptsDataSource {
 
         val sorted = when (sortOrder) {
             ReceiptSortOrder.BY_DATE_DESC -> {
-                val dateFormat = SimpleDateFormat(RECEIPT_DATE_PATTERN, russianLocale)
-                dateFormat.isLenient = false
+                val dateFormat = receiptDateFormat()
                 matchingReceipts.sortedByDescending { receipt ->
                     dateFormat.parse(receipt.dateText, ParsePosition(0))?.time ?: Long.MIN_VALUE
                 }

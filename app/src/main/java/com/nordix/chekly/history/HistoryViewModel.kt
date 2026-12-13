@@ -58,9 +58,11 @@ class HistoryViewModel @JvmOverloads constructor(
         .debounce(searchDebounce)
         .distinctUntilChanged()
 
-    private val periods = combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts) { period, _ ->
-        period
-    }
+    private val periods = combine(
+        ReceiptRepository.selectedPeriod,
+        ReceiptRepository.receipts,
+        budgetLimitsDataSource.updates
+    ) { period, _, _ -> period }
 
     private val searchParams = combine(
         periods,
