@@ -62,7 +62,7 @@ internal suspend fun HistorySearchParams.toUiState(
             receipts = matching,
             totalSpentRub = ready?.page?.totalSpentRub ?: categoryReceipts.sumOf { it.amountRub },
             limits = ready?.limits,
-            limitsError = if (ready != null && ready.limits == null) "Лимиты бюджета временно недоступны" else null,
+            limitsLoadFailed = ready != null && ready.limits == null,
             nextCursor = nextCursor,
             nextPage = ready?.nextPage ?: HistoryNextPage.Idle
         )

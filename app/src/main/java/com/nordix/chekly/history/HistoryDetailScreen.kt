@@ -1,6 +1,7 @@
 package com.nordix.chekly.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +44,7 @@ fun ReceiptDetailScreenContainer(
 ) {
     val viewModel: ReceiptDetailViewModel = viewModel(key = "detail_$receiptId", factory = ReceiptDetailViewModel.Factory)
     LaunchedEffect(receiptId) {
-        viewModel.load(receiptId)
+        viewModel.openReceipt(receiptId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -93,11 +94,11 @@ private fun ReceiptDetailScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад"
+                    contentDescription = stringResource(R.string.receipt_back)
                 )
             }
             Text(
-                text = "Детали чека",
+                text = stringResource(R.string.receipt_details_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
@@ -105,7 +106,7 @@ private fun ReceiptDetailScreen(
                 Button(onClick = onEditClick) {
                     Icon(Icons.Default.Edit, contentDescription = null)
                     Text(
-                        text = "Изменить",
+                        text = stringResource(R.string.receipt_edit),
                         modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
                     )
                 }
@@ -121,65 +122,68 @@ private fun ReceiptDetailScreen(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Column(
-                modifier = Modifier.padding(CheklyDimens.CardPadding),
+            LazyColumn(
+                contentPadding = PaddingValues(CheklyDimens.CardPadding),
                 verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
             ) {
-                Text(text = receipt.shopName, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = "${receipt.category} • ${receipt.dateText}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Адрес: ${receipt.shopAddress}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                photoUri?.let { ReceiptPhoto(it, revision = photoRevision) }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
-
-                Text(
-                    text = "Позиции в чеке (${receipt.items.size}):",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
-                ) {
-                    items(receipt.items, key = { it.id }) { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${item.name} × ${item.quantity}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "${item.totalRub} ₽",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)) {
+                        Text(text = receipt.shopName, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            text = stringResource(R.string.receipt_category_date, receipt.category, receipt.dateText),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = stringResource(R.string.receipt_address_format, receipt.shopAddress),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+                if (photoUri != null) {
+                    item { ReceiptPhoto(photoUri, revision = photoRevision) }
+                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
                     Text(
-                        text = "${receipt.amountRub} ₽",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        text = stringResource(R.string.receipt_items_count, receipt.items.size),
+                        style = MaterialTheme.typography.titleMedium
                     )
+                }
+
+                items(receipt.items, key = { it.id }) { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.receipt_item_quantity, item.name, item.quantity),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.receipt_rubles, item.totalRub),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.receipt_total_label), style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = stringResource(R.string.receipt_rubles, receipt.amountRub),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

@@ -24,19 +24,19 @@ import java.text.NumberFormat
 internal fun BudgetLimitsCard(
     totalSpentRub: Long,
     limits: MonthlyBudgetLimits?,
-    limitsError: String?,
+    limitsLoadFailed: Boolean,
     selectedCategory: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (limitsError != null) {
+    if (limitsLoadFailed) {
         Card(
             modifier = modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         ) {
             Column(modifier = Modifier.padding(CheklyDimens.SpacingMedium)) {
                 Text(
-                    text = limitsError,
+                    text = stringResource(R.string.history_budget_limits_unavailable),
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 TextButton(

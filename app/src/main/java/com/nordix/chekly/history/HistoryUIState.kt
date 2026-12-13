@@ -19,7 +19,7 @@ sealed interface HistoryListResult {
         val receipts: List<Receipt>,
         val totalSpentRub: Long,
         val limits: MonthlyBudgetLimits?,
-        val limitsError: String?,
+        val limitsLoadFailed: Boolean,
         val nextCursor: String? = null,
         val nextPage: HistoryNextPage = HistoryNextPage.Idle
     ) : HistoryListResult

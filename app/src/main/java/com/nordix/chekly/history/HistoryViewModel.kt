@@ -21,8 +21,11 @@ import com.nordix.chekly.data.repository.ReceiptRepository
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -47,6 +50,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 
 private const val KEY_QUERY = "history_search_query"
 private const val KEY_CATEGORY = "history_selected_category"
@@ -61,7 +65,8 @@ class HistoryViewModel(
     private val settings: HistorySettingsRepository,
     private val onTokenChanged: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
-    private val networkAvailable: Flow<Boolean> = flowOf(true)
+    private val networkAvailable: Flow<Boolean> = flowOf(true),
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val queryFlow = savedStateHandle.getStateFlow(KEY_QUERY, "")
@@ -70,6 +75,7 @@ class HistoryViewModel(
     private val sortSaveFailed = MutableStateFlow(false)
     private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val retryBlocked = MutableStateFlow(false)
+    private var retryTimer: Job? = null
     private val pageRequests = Channel<HistoryUiState>()
 
     private val debouncedQuery = queryFlow
@@ -104,7 +110,7 @@ class HistoryViewModel(
             if (online) refreshes.flatMapLatest { refreshHistory(params, it) } else receipts.offlineHistory(params)
         }
         combine(receipts.observeForPeriod(params.period), refreshStates) { local, refresh ->
-            params.toUiState(local, refresh, now())
+            withContext(defaultDispatcher) { params.toUiState(local, refresh, now()) }
         }
     }.onStart { emit(currentLoadingState()) }
 
@@ -273,7 +279,8 @@ class HistoryViewModel(
         val error = (exception as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
         if (error is ReceiptRequestError.RateLimited && error.retryAfter.isPositive()) {
             retryBlocked.value = true
-            viewModelScope.launch {
+            retryTimer?.cancel()
+            retryTimer = viewModelScope.launch {
                 delay(error.retryAfter)
                 retryBlocked.value = false
             }

@@ -1,6 +1,7 @@
 package com.nordix.chekly.history
 
 import androidx.compose.runtime.Immutable
+import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.ReceiptItem
 import kotlinx.serialization.Serializable
 
@@ -13,13 +14,19 @@ internal data class EditableReceiptItem(
     val priceText: String
 ) {
     val subtotalRub: Long
-        get() = (quantityText.toIntOrNull()?.coerceAtLeast(0) ?: 0) *
-                (priceText.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
+        get() {
+            val quantity = quantityText.toIntOrNull() ?: return 0L
+            val price = priceText.toLongOrNull() ?: return 0L
+            return if (validAmount(quantity, price)) quantity * price else 0L
+        }
 
     fun toReceiptItem(): ReceiptItem? {
         val quantity = quantityText.toIntOrNull() ?: return null
         val price = priceText.toLongOrNull() ?: return null
-        if (name.isBlank() || quantity <= 0 || price <= 0) return null
+        if (name.isBlank() || !validAmount(quantity, price)) return null
         return ReceiptItem(id, name.trim(), quantity, price)
     }
+
+    private fun validAmount(quantity: Int, price: Long): Boolean =
+        quantity > 0 && price in 1..(MAX_RECEIPT_AMOUNT_RUB / quantity)
 }

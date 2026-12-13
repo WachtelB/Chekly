@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import java.text.SimpleDateFormat
 import kotlinx.serialization.Serializable
 
+internal const val MAX_RECEIPT_AMOUNT_RUB = 1_000_000_000L
+
 internal fun receiptDateFormat(): SimpleDateFormat =
     SimpleDateFormat("d MMM yyyy, HH:mm", russianLocale).apply { isLenient = false }
 

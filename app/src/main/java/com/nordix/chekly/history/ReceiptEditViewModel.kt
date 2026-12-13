@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nordix.chekly.CheklyApplication
+import com.nordix.chekly.R
+import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.data.model.ReceiptRequestException
@@ -52,8 +54,9 @@ internal class ReceiptEditViewModel(
                     restoreDraft(receipt),
                     savedPhotoUri = photos.find(id)
                 )
-            } catch (failure: ReceiptRequestException) {
-                _uiState.value = ReceiptEditUiState.LoadError(failure.error)
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                _uiState.value = ReceiptEditUiState.LoadError(error)
             }
         }
     }
@@ -134,13 +137,18 @@ internal class ReceiptEditViewModel(
     private fun editedReceipt(state: ReceiptEditUiState.Ready): Receipt? {
         val draft = state.draft
         if (draft.shopName.isBlank()) {
-            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Укажите название магазина"))
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_shop_required))
             return null
         }
 
         val items = draft.items.mapNotNull { it.toReceiptItem() }
         if (items.size != draft.items.size || items.isEmpty()) {
-            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Проверьте название, количество и цену каждой позиции"))
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_items_invalid))
+            return null
+        }
+
+        if (items.sumOf { it.totalRub } > MAX_RECEIPT_AMOUNT_RUB) {
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_amount_invalid))
             return null
         }
 
@@ -174,8 +182,9 @@ internal class ReceiptEditViewModel(
             try {
                 val latest = receipts.loadReceipt(state.receipt.id)
                 _uiState.value = state.copy(save = ReceiptSaveState.ReviewLatest(latest))
-            } catch (failure: ReceiptRequestException) {
-                _uiState.value = state.copy(save = ReceiptSaveState.Conflict(failure.error))
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                _uiState.value = state.copy(save = ReceiptSaveState.Conflict(error))
             }
         }
     }

@@ -53,6 +53,8 @@ internal fun ReceiptPhotoViewer(bitmap: Bitmap, onClose: () -> Unit) {
     var offset by remember { mutableStateOf(Offset.Zero) }
 
     fun transform(zoomChange: Float, pan: Offset = Offset.Zero, anchor: Offset? = null) {
+        if (viewport.width <= 0 || viewport.height <= 0 || image.width <= 0 || image.height <= 0) return
+
         val newScale = (scale * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
         val ratio = newScale / scale
         val center = Offset(viewport.width / 2f, viewport.height / 2f)

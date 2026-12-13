@@ -10,6 +10,7 @@ import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
+import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +26,15 @@ internal class ReceiptDetailViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReceiptDetailState>(ReceiptDetailState.Loading)
     val state = _state.asStateFlow()
+    private var loadedId: String? = null
     private var loadJob: Job? = null
 
+    fun openReceipt(id: String) {
+        if (loadedId != id) load(id)
+    }
+
     fun load(id: String) {
+        loadedId = id
         loadJob?.cancel()
         _state.value = ReceiptDetailState.Loading
         loadJob = viewModelScope.launch {
@@ -51,8 +58,8 @@ internal class ReceiptDetailViewModel(
         emit(null)
         receipts.refreshReceipt(id)
     }.catch { failure ->
-        if (failure !is ReceiptRequestException) throw failure
-        emit(failure.error)
+        if (failure !is IOException) throw failure
+        emit((failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable)
     }
 
     fun updateToken(token: String) = onTokenChanged(token)

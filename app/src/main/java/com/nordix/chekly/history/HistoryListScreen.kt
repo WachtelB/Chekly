@@ -157,9 +157,10 @@ fun HistoryListScreen(
             }
 
             when (val result = state.result) {
-                HistoryListResult.Loading -> item { LoadingStateView() }
+                HistoryListResult.Loading -> item { LoadingStateView(Modifier.fillParentMaxHeight(0.5f)) }
                 HistoryListResult.Offline -> item {
                     ErrorStateView(
+                        modifier = Modifier.fillParentMaxHeight(0.5f),
                         title = stringResource(R.string.history_offline_title),
                         message = stringResource(R.string.history_offline_empty),
                         buttonText = stringResource(R.string.button_retry),
@@ -169,6 +170,7 @@ fun HistoryListScreen(
                 is HistoryListResult.Error -> item {
                     val requiresToken = result.error == ReceiptRequestError.Unauthorized
                     ErrorStateView(
+                        modifier = Modifier.fillParentMaxHeight(0.5f),
                         message = stringResource(result.error.messageResource()),
                         buttonText = stringResource(if (requiresToken) R.string.history_sign_in_again else R.string.button_retry),
                         buttonEnabled = !state.retryBlocked,
@@ -192,7 +194,7 @@ fun HistoryListScreen(
                             BudgetLimitsCard(
                                 totalSpentRub = result.totalSpentRub,
                                 limits = result.limits,
-                                limitsError = result.limitsError,
+                                limitsLoadFailed = result.limitsLoadFailed,
                                 selectedCategory = state.selectedCategory,
                                 onRetry = onRetry,
                                 modifier = itemPadding
