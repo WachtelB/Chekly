@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
+import com.nordix.chekly.addreceipt.AddReceiptScreenContainer
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
 import com.nordix.chekly.history.HistoryListScreenContainer
@@ -60,6 +61,7 @@ import com.nordix.chekly.navigation.selectHomeReceiptPreview
 @Composable
 fun MainScreenContainer(
     onShareChallenge: (Challenge) -> Unit,
+    onPermission: () -> Unit,
     modifier: Modifier = Modifier,
     deepLinkReceiptId: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
@@ -138,6 +140,13 @@ fun MainScreenContainer(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                AddReceiptScreenContainer(
+                    visible = uiState.currentTab == AppTab.ADD,
+                    onPermission = onPermission,
+                    onSave = viewModel::onAction,
+                    onCancel = { viewModel.onAction(MainAction.TabSelected(AppTab.HOME)) }
+                )
+
                 when (uiState.currentTab) {
                     AppTab.HOME -> {
                         NavDisplay(
@@ -242,7 +251,9 @@ fun MainScreenContainer(
                         )
                     }
 
-                    AppTab.ADD, AppTab.BUDGET -> {
+                    AppTab.ADD -> Unit
+
+                    AppTab.BUDGET -> {
                         ErrorStateView(
                             onRetryClick = { viewModel.onAction(MainAction.Retry) }
                         )

@@ -1,8 +1,12 @@
 package com.nordix.chekly.main
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nordix.chekly.R
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptItem
 import com.nordix.chekly.data.ReceiptRepository
 import com.nordix.chekly.main.components.allMonths
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,14 +14,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.UUID
 
 private const val KEY_TAB = "saved_tab_name"
 private const val KEY_MONTH_INDEX = "saved_month_index"
 private const val KEY_YEAR = "saved_year"
 
 class MainViewModel(
+    application: Application,
     private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
+) : AndroidViewModel(application) {
+
+    init {
+        ReceiptRepository.loadSavedReceipts(application)
+    }
 
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
         ?.let { runCatching { AppTab.valueOf(it) }.getOrNull() }
@@ -53,6 +65,7 @@ class MainViewModel(
             is MainAction.TabSelected -> selectTab(action.tab)
             MainAction.SeeAllClick -> selectTab(AppTab.HISTORY)
             MainAction.AddReceiptClick -> selectTab(AppTab.ADD)
+            is MainAction.SaveReceipt -> saveReceipt(action)
             MainAction.ProfileClick -> selectTab(AppTab.CHALLENGES)
 
             MainAction.PrevMonthClick -> shiftMonth(delta = -1)
@@ -99,6 +112,30 @@ class MainViewModel(
         _uiState.update { current ->
             current.copy(currentTab = tab)
         }
+    }
+
+    private fun saveReceipt(action: MainAction.SaveReceipt) {
+        val today = Calendar.getInstance()
+        val id = UUID.randomUUID().toString()
+        val app = getApplication<Application>()
+        val receipt = Receipt(
+            id = id,
+            shopName = action.shopName,
+            shopAddress = "",
+            category = action.category,
+            dateText = DateFormat.getDateInstance(DateFormat.MEDIUM).format(today.time),
+            monthIndex = today.get(Calendar.MONTH),
+            year = today.get(Calendar.YEAR),
+            items = listOf(ReceiptItem(id, app.getString(R.string.receipt_manual_total), 1, action.amountRub)),
+            photoUri = action.photoUri
+        )
+        if (!ReceiptRepository.addReceipt(receipt)) {
+            _uiState.update { it.copy(userMessage = app.getString(R.string.receipt_photo_save_error)) }
+            return
+        }
+
+        updatePeriod(receipt.monthIndex, receipt.year)
+        selectTab(AppTab.HOME)
     }
 
     private fun shiftMonth(delta: Int) {

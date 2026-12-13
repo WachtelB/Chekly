@@ -127,11 +127,14 @@ fun ReceiptDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = "Адрес: ${receipt.shopAddress}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (receipt.shopAddress.isNotBlank()) {
+                            Text(
+                                text = "Адрес: ${receipt.shopAddress}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        receipt.photoUri?.let { ReceiptPhoto(it) }
 
                         HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
 
