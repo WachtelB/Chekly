@@ -8,13 +8,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
 import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.model.ReceiptSearchResponse
 import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.data.repository.FileReceiptPhotoRepository
 import com.nordix.chekly.data.repository.OfflineFirstReceiptRepository
+import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRemoteDataSource
+import com.nordix.chekly.data.repository.ReceiptSynchronization
 import com.nordix.chekly.data.repository.observeRefreshedPeriods
 import com.nordix.chekly.history.ReceiptDetailState
 import com.nordix.chekly.history.ReceiptDetailViewModel
@@ -22,6 +26,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -34,7 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ReceiptCacheTest {
+class ReceiptRoomTest {
     @Test
     fun downloadedReceiptsAndTheirItemsSurviveDatabaseReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -78,15 +83,22 @@ class ReceiptCacheTest {
         val original = sampleReceipts.first()
         val remote = TestReceiptSource(listOf(original))
         val repository = OfflineFirstReceiptRepository(remote, cache)
+        val photos = object : ReceiptPhotoRepository {
+            override val updates = MutableStateFlow(0L)
+
+            override suspend fun find(id: String): String? = null
+
+            override suspend fun save(id: String, uri: String?) = error("Unexpected photo write")
+        }
         val viewModel = withContext(Dispatchers.Main) {
-            ReceiptDetailViewModel(repository, FileReceiptPhotoRepository(context)).also { it.load(original.id) }
+            ReceiptDetailViewModel(repository, photos).also { it.load(original.id) }
         }
         try {
             withTimeout(5_000) { viewModel.state.first { it == ReceiptDetailState.Content(original) } }
 
             val edited = repository.saveReceipt(original.copy(shopName = "Мой магазин"))
 
-            withTimeout(5_000) { viewModel.state.first { it == ReceiptDetailState.Content(edited) } }
+            withTimeout(5_000) { viewModel.state.first { it == ReceiptDetailState.Content(edited, syncStatus = ReceiptSyncStatus.Pending) } }
             assertEquals(1, remote.detailRequests)
         } finally {
             viewModel.viewModelScope.cancel()
@@ -121,6 +133,75 @@ class ReceiptCacheTest {
         }
     }
 
+    @Test
+    fun offlineCreateAndEditSurviveReopenAndAreSentInOrder() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "offline-write-${UUID.randomUUID()}.db"
+        var database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name).build()
+        val remote = TestRemote()
+        val original = sampleReceipts.first().copy(
+            id = "offline",
+            monthIndex = 11,
+            year = 2026,
+            dateText = "14 дек. 2026, 12:00",
+            purchasedAt = "2026-12-14T12:00:00"
+        )
+        try {
+            val repository = OfflineFirstReceiptRepository(remote, RoomReceiptLocalDataSource(database.receiptDao()))
+            val saved = repository.createReceipt(original)
+            val edited = repository.saveReceipt(saved.copy(shopName = "Локальная правка"))
+            assertTrue(remote.writes.isEmpty())
+
+            database.close()
+            database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name).build()
+            val local = RoomReceiptLocalDataSource(database.receiptDao())
+            val reopened = OfflineFirstReceiptRepository(remote, local)
+            assertEquals(edited, reopened.loadReceipt(original.id))
+            assertEquals(listOf(edited), reopened.observeForPeriod(SelectedPeriod(11, 2026)).first())
+            assertEquals(ReceiptSyncStatus.Pending, reopened.observeSyncStatuses().first()[original.id])
+
+            val sync = ReceiptSynchronization(remote, local, local::confirmChange)
+            sync.syncPending()
+            assertEquals(2, local.pendingChanges().size)
+            assertTrue(remote.writes.isEmpty())
+
+            remote.online = true
+            sync.syncPending()
+            assertEquals(listOf(original.shopName, edited.shopName), remote.writes)
+            assertEquals(edited, reopened.loadReceipt(original.id))
+            assertTrue(reopened.observeSyncStatuses().first().isEmpty())
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun serverConflictCannotOverwriteLocalEdit() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
+        val original = sampleReceipts.first()
+        val remote = TestRemote().apply {
+            online = true
+            latest = original.copy(shopName = "Правка на другом устройстве", version = original.version + 1)
+        }
+        try {
+            val local = RoomReceiptLocalDataSource(database.receiptDao())
+            val repository = OfflineFirstReceiptRepository(remote, local)
+            local.store(listOf(original))
+            val edited = repository.saveReceipt(original.copy(shopName = "Моя правка"))
+            repository.refreshPeriod(SelectedPeriod(original.monthIndex, original.year))
+            assertEquals(edited, repository.loadReceipt(original.id))
+
+            ReceiptSynchronization(remote, local, local::confirmChange).syncPending()
+
+            assertEquals(edited, repository.loadReceipt(original.id))
+            assertEquals(ReceiptSyncStatus.Conflict, repository.observeSyncStatuses().first()[original.id])
+        } finally {
+            database.close()
+        }
+    }
+
     private class TestReceiptSource(private val receipts: List<Receipt>) : ReceiptRemoteDataSource {
         var searchRequests = 0
             private set
@@ -146,5 +227,42 @@ class ReceiptCacheTest {
         override suspend fun saveReceipt(receipt: Receipt) = receipt.copy(version = receipt.version + 1)
 
         override suspend fun createReceipt(receipt: Receipt) = receipt
+    }
+
+    private class TestRemote : ReceiptRemoteDataSource {
+        var online = false
+        var latest: Receipt? = null
+        val writes = mutableListOf<String>()
+
+        override suspend fun searchReceipts(
+            period: SelectedPeriod,
+            query: String,
+            category: String?,
+            sortOrder: ReceiptSortOrder,
+            cursor: String?
+        ) = ReceiptSearchResponse(listOfNotNull(latest), latest != null, latest?.amountRub ?: 0L)
+
+        override suspend fun loadReceipt(id: String): Receipt =
+            latest ?: throw ReceiptRequestException(ReceiptRequestError.NotFound)
+
+        override suspend fun createReceipt(receipt: Receipt): Receipt {
+            requireConnection()
+            latest = receipt
+            writes.add(receipt.shopName)
+            return receipt
+        }
+
+        override suspend fun saveReceipt(receipt: Receipt): Receipt {
+            requireConnection()
+            if (latest?.version != receipt.version) throw ReceiptRequestException(ReceiptRequestError.Conflict)
+            val saved = receipt.copy(version = receipt.version + 1)
+            latest = saved
+            writes.add(receipt.shopName)
+            return saved
+        }
+
+        private fun requireConnection() {
+            if (!online) throw ReceiptRequestException(ReceiptRequestError.Offline)
+        }
     }
 }

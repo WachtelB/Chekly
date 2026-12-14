@@ -20,3 +20,5 @@ local.properties
 *.jks
 *.keystore
 /app/src/androidTest/java/com/nordix/chekly/Lab7HistorySmokeTest.kt
+/demo-api/receipts.local.json
+/demo-api/.receipts-*.tmp

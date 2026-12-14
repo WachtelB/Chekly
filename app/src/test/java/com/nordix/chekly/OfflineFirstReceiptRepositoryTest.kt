@@ -1,6 +1,8 @@
 package com.nordix.chekly
 
 import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.PendingReceiptChange
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptPage
 import com.nordix.chekly.data.model.ReceiptSearchResponse
@@ -104,9 +106,22 @@ class OfflineFirstReceiptRepositoryTest {
             this.sync.value = sync
         }
 
-        override suspend fun storeChangedReceipt(receipt: Receipt) {
-            store(listOf(receipt))
+        override fun observeChanges() = MutableStateFlow(emptyMap<String, ReceiptSyncStatus>())
+
+        override suspend fun hasPendingChange(id: String) = false
+
+        override suspend fun saveLocalChange(receipt: Receipt, isCreation: Boolean): Receipt {
+            val saved = receipt.copy(version = if (isCreation) receipt.version else receipt.version + 1)
+            store(listOf(saved))
             sync.value = sync.value.copy(invalidated = true)
+            return saved
         }
+
+        override suspend fun pendingChanges(): List<PendingReceiptChange> = emptyList()
+
+        override suspend fun confirmChange(change: PendingReceiptChange, receipt: Receipt) =
+            error("Unexpected sync confirmation")
+
+        override suspend fun markConflict(change: PendingReceiptChange) = error("Unexpected sync conflict")
     }
 }

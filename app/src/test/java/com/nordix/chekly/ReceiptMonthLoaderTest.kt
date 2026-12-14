@@ -59,8 +59,8 @@ class ReceiptMonthLoaderTest {
     }
 
     @Test
-    fun emptyCacheReportsNetworkError() = runTest {
-        val error = ReceiptRequestException(ReceiptRequestError.Offline)
+    fun emptyCacheReportsServerError() = runTest {
+        val error = ReceiptRequestException(ReceiptRequestError.Unavailable)
         val repository = PeriodsRepository().apply { refresh = { throw error } }
         val failures = mutableListOf<Throwable>()
 
@@ -68,6 +68,22 @@ class ReceiptMonthLoaderTest {
 
         assertEquals(listOf<List<Receipt>?>(null), emitted)
         assertEquals(listOf(error), failures)
+    }
+
+    @Test
+    fun emptyOfflineMonthKeepsObservingNewReceipts() = runTest {
+        val repository = PeriodsRepository().apply {
+            refresh = { throw ReceiptRequestException(ReceiptRequestError.Offline) }
+        }
+        val emitted = mutableListOf<List<Receipt>?>()
+        val observer = launch { repository.observeRefreshedPeriods(listOf(month)).toList(emitted) }
+        runCurrent()
+
+        repository.cache.value = mapOf(month to listOf(receipt))
+        runCurrent()
+
+        assertEquals(listOf<List<Receipt>?>(null, emptyList(), listOf(receipt)), emitted)
+        observer.cancelAndJoin()
     }
 
     @Test

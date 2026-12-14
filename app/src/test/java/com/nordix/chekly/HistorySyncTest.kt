@@ -98,7 +98,7 @@ class HistorySyncTest {
         Dispatchers.setMain(dispatcher)
         val viewModel = HistoryViewModel(
             SavedStateHandle(), source, FakePeriodRepository(), FakeBudgetLimitsRepository(10_000),
-            FakeHistorySettingsRepository(), now = now, networkAvailable = source.online
+            FakeHistorySettingsRepository(), now = now, networkAvailable = source.online, defaultDispatcher = dispatcher
         )
         val collector = backgroundScope.launch { viewModel.uiState.collect {} }
         try {

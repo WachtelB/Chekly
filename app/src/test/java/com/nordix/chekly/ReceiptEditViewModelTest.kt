@@ -6,6 +6,7 @@ import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.model.sampleReceipts
+import com.nordix.chekly.history.EditableReceiptItem
 import com.nordix.chekly.history.ReceiptEditUiState
 import com.nordix.chekly.history.ReceiptEditViewModel
 import com.nordix.chekly.history.ReceiptSaveState
@@ -130,6 +131,14 @@ class ReceiptEditViewModelTest {
             runCurrent()
             Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun linePriceCannotOverflow() {
+        val item = EditableReceiptItem("1", "Товар", "2", Long.MAX_VALUE.toString())
+
+        assertEquals(0L, item.subtotalRub)
+        assertNull(item.toReceiptItem())
     }
 
     private class TestReceipts : FakeReceiptRepository() {

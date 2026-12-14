@@ -16,6 +16,7 @@ import com.nordix.chekly.history.HistoryNextPage
 import com.nordix.chekly.history.HistoryViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -30,6 +31,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -106,7 +108,7 @@ class HistorySearchTest {
         advance(200)
         val loaded = history.viewModel.uiState.value.result as HistoryListResult.Content
         assertEquals(27_000L, loaded.limits?.totalLimitRub)
-        assertNull(loaded.limitsError)
+        assertFalse(loaded.limitsLoadFailed)
 
         history.viewModel.onQueryChange("limit_error")
         advance(300)
@@ -118,7 +120,7 @@ class HistorySearchTest {
         assertEquals(loaded.receipts, partial.receipts)
         assertTrue(partial.receipts.isNotEmpty())
         assertNull(partial.limits)
-        assertEquals("Лимиты бюджета временно недоступны", partial.limitsError)
+        assertTrue(partial.limitsLoadFailed)
     }
 
     @Test
@@ -197,7 +199,7 @@ class HistorySearchTest {
     private fun testHistory(test: suspend TestScope.(HistoryFixture) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        val history = HistoryFixture()
+        val history = HistoryFixture(dispatcher)
         val collector = backgroundScope.launch {
             history.viewModel.uiState.collect { history.results.add(it.result) }
         }
@@ -219,14 +221,15 @@ class HistorySearchTest {
     }
 }
 
-private class HistoryFixture {
+private class HistoryFixture(dispatcher: CoroutineDispatcher) {
     val receipts = TestReceiptsDataSource()
     val results = mutableListOf<HistoryListResult>()
     val content: HistoryListResult.Content get() = viewModel.uiState.value.result as HistoryListResult.Content
 
     val periods = FakePeriodRepository()
     val viewModel = HistoryViewModel(
-        SavedStateHandle(), receipts, periods, FakeBudgetLimitsRepository(delayMillis = 550), FakeHistorySettingsRepository()
+        SavedStateHandle(), receipts, periods, FakeBudgetLimitsRepository(delayMillis = 550), FakeHistorySettingsRepository(),
+        defaultDispatcher = dispatcher
     )
 }
 
