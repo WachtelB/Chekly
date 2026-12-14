@@ -1,6 +1,7 @@
 package com.nordix.chekly.data.model
 
 import androidx.compose.runtime.Immutable
+import com.nordix.chekly.data.model.search.russianLocale
 import java.text.SimpleDateFormat
 import kotlinx.serialization.Serializable
 

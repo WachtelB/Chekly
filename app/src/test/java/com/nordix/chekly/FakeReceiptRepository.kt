@@ -1,8 +1,8 @@
 package com.nordix.chekly
 
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptPage
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.search.ReceiptPage
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.ReceiptRepository
 import kotlinx.coroutines.flow.Flow

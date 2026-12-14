@@ -3,7 +3,7 @@ package com.nordix.chekly.addreceipt
 import androidx.compose.runtime.Immutable
 import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestError
 
 @Immutable
 internal data class AddReceiptUiState(

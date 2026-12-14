@@ -1,6 +1,6 @@
 package com.nordix.chekly
 
-import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.BudgetLimitsRepository

@@ -167,4 +167,19 @@
     <string name="receipt_sync_conflict">Изменения сохранены на устройстве. Серверную версию не удалось синхронизировать.</string>
     <string name="history_sync_pending">Есть чеки, ожидающие синхронизации.</string>
     <string name="history_sync_conflict">Некоторые изменения сохранены только на устройстве из-за конфликта с сервером.</string>
+    <string name="receipt_sync_run">Синхронизировать текущий месяц</string>
+    <string name="receipt_sync_retry">Повторить синхронизацию</string>
+    <string name="receipt_sync_queued">Синхронизация в очереди</string>
+    <string name="receipt_sync_uploading">Отправляем сохранённые изменения…</string>
+    <string name="receipt_sync_downloading">Загружаем чеки за месяц…</string>
+    <string name="receipt_sync_checking_budget">Проверяем месячный бюджет…</string>
+    <string name="receipt_sync_retrying">Запланирована повторная попытка</string>
+    <string name="receipt_sync_done">Синхронизация завершена</string>
+    <string name="receipt_sync_cancelled">Синхронизация отменена</string>
+    <string name="receipt_sync_notification_channel">Синхронизация и бюджет</string>
+    <string name="receipt_sync_budget_summary">Потрачено %1$,d ₽ из %2$,d ₽</string>
+    <string name="receipt_sync_budget_no_limit">Потрачено %1$,d ₽. Месячный лимит не задан.</string>
+    <string name="receipt_sync_budget_exceeded_title">Месячный бюджет превышен</string>
+    <string name="receipt_sync_budget_exceeded">Превышение лимита на %1$,d ₽</string>
+    <string name="receipt_sync_budget_unavailable">Чеки синхронизированы. Проверить бюджет не удалось.</string>
 </resources>

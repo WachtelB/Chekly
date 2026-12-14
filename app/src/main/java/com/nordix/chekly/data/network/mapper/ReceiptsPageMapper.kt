@@ -1,8 +1,8 @@
 package com.nordix.chekly.data.network.mapper
 
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
-import com.nordix.chekly.data.model.ReceiptSearchResponse
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.search.ReceiptSearchResponse
 import com.nordix.chekly.data.network.dto.ReceiptsPageDto
 
 internal object ReceiptsPageMapper {

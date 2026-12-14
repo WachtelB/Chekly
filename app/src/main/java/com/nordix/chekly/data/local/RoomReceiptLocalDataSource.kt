@@ -1,12 +1,16 @@
 package com.nordix.chekly.data.local
 
-import com.nordix.chekly.data.model.HistorySync
-import com.nordix.chekly.data.model.PendingReceiptChange
-import com.nordix.chekly.data.model.ReceiptSyncStatus
+import com.nordix.chekly.data.local.dao.ReceiptDao
+import com.nordix.chekly.data.local.entity.HistorySyncEntity
+import com.nordix.chekly.data.local.entity.PendingReceiptChangeEntity
+import com.nordix.chekly.data.local.entity.toLocal
+import com.nordix.chekly.data.model.search.HistorySync
+import com.nordix.chekly.data.model.sync.PendingReceiptChange
+import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
-import com.nordix.chekly.data.repository.ReceiptLocalDataSource
+import com.nordix.chekly.data.repository.datasource.ReceiptLocalDataSource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -48,7 +52,8 @@ internal class RoomReceiptLocalDataSource(private val dao: ReceiptDao) : Receipt
             hasAnyInPeriod = sync.page.hasAnyInPeriod,
             totalSpentRub = sync.page.totalSpentRub,
             nextCursor = sync.page.nextCursor
-        ))
+        )
+        )
     }
 
     override fun observeChanges() = dao.observeChanges().map { changes ->
@@ -61,7 +66,11 @@ internal class RoomReceiptLocalDataSource(private val dao: ReceiptDao) : Receipt
 
     override suspend fun saveLocalChange(receipt: Receipt, isCreation: Boolean) = dao.saveLocalChange(
         receipt.toLocal(),
-        PendingReceiptChangeEntity(receiptId = receipt.id, payload = Json.encodeToString(receipt), isCreation = isCreation)
+        PendingReceiptChangeEntity(
+            receiptId = receipt.id,
+            payload = Json.encodeToString(receipt),
+            isCreation = isCreation
+        )
     ).toDomain()
 
     override suspend fun pendingChanges() = dao.pendingChanges().map { it.toDomain() }

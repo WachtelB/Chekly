@@ -1,9 +1,9 @@
 package com.nordix.chekly.budget
 
-import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptCategory
-import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.receiptDateFormat
 import java.text.ParsePosition

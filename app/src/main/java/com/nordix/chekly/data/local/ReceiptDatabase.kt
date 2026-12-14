@@ -4,13 +4,27 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.nordix.chekly.data.local.dao.ReceiptDao
+import com.nordix.chekly.data.local.dao.ReceiptSyncRunDao
+import com.nordix.chekly.data.local.entity.HistorySyncEntity
+import com.nordix.chekly.data.local.entity.PendingReceiptChangeEntity
+import com.nordix.chekly.data.local.entity.ReceiptEntity
+import com.nordix.chekly.data.local.entity.ReceiptItemEntity
+import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
 
 @Database(
-    entities = [ReceiptEntity::class, ReceiptItemEntity::class, HistorySyncEntity::class, PendingReceiptChangeEntity::class],
-    version = 3
+    entities = [
+        ReceiptEntity::class,
+        ReceiptItemEntity::class,
+        HistorySyncEntity::class,
+        PendingReceiptChangeEntity::class,
+        ReceiptSyncRunEntity::class
+    ],
+    version = 5
 )
 internal abstract class ReceiptDatabase : RoomDatabase() {
     abstract fun receiptDao(): ReceiptDao
+    abstract fun receiptSyncRunDao(): ReceiptSyncRunDao
 }
 
 internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -45,5 +59,28 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX index_pending_receipt_changes_receiptId ON pending_receipt_changes(receiptId)")
+    }
+}
+
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE receipt_sync_runs (
+                workId TEXT PRIMARY KEY NOT NULL,
+                monthIndex INTEGER NOT NULL,
+                year INTEGER NOT NULL,
+                requestedAtMillis INTEGER NOT NULL,
+                stage TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                failure TEXT
+            )""".trimIndent()
+        )
+    }
+}
+
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetSpentRub INTEGER")
+        db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetLimitRub INTEGER")
     }
 }

@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
-import com.nordix.chekly.history.ReceiptPhoto
+import com.nordix.chekly.history.photo.ReceiptPhoto
 
 @Composable
 internal fun ReceiptPhotoPicker(

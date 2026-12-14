@@ -31,10 +31,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.history.components.HistoryTokenDialog
-import com.nordix.chekly.history.components.messageResource
-import com.nordix.chekly.history.components.rememberReceiptRetryEnabled
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.history.list.components.HistoryTokenDialog
+import com.nordix.chekly.history.list.components.messageResource
+import com.nordix.chekly.history.list.components.rememberReceiptRetryEnabled
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable

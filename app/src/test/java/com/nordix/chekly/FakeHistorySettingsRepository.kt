@@ -1,6 +1,6 @@
 package com.nordix.chekly
 
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.repository.HistorySettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 

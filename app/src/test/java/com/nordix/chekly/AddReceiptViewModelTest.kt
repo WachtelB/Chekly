@@ -7,7 +7,7 @@ import com.nordix.chekly.addreceipt.AddReceiptUiState
 import com.nordix.chekly.addreceipt.AddReceiptViewModel
 import com.nordix.chekly.addreceipt.ReceiptPhotoStep
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestError
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

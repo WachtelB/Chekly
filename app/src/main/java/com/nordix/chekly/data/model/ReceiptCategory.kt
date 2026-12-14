@@ -2,6 +2,7 @@ package com.nordix.chekly.data.model
 
 import androidx.annotation.StringRes
 import com.nordix.chekly.R
+import com.nordix.chekly.data.model.search.normalizeForSearch
 
 enum class ReceiptCategory(
     val storedName: String,

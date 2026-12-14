@@ -42,9 +42,9 @@ import com.nordix.chekly.addreceipt.AddReceiptScreenContainer
 import com.nordix.chekly.budget.BudgetScreenContainer
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.screen.ChallengeListScreen
-import com.nordix.chekly.history.HistoryListScreenContainer
-import com.nordix.chekly.history.ReceiptDetailScreenContainer
-import com.nordix.chekly.history.ReceiptEditScreenContainer
+import com.nordix.chekly.history.list.HistoryListScreenContainer
+import com.nordix.chekly.history.detail.ReceiptDetailScreenContainer
+import com.nordix.chekly.history.edit.ReceiptEditScreenContainer
 import com.nordix.chekly.main.AppTab
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.MainViewModel

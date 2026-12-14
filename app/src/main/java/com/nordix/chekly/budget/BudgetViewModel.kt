@@ -12,13 +12,13 @@ import com.nordix.chekly.R
 import com.nordix.chekly.data.model.MONTHS_PER_YEAR
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptCategory
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.BudgetLimitsRepository
 import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
-import com.nordix.chekly.data.repository.observeRefreshedPeriods
+import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -1,12 +1,12 @@
 package com.nordix.chekly.network
 
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
 import com.nordix.chekly.data.network.createHistoryHttpClient
-import com.nordix.chekly.data.repository.loadMonthReceipts
+import com.nordix.chekly.data.repository.impl.loadMonthReceipts
 import io.ktor.client.request.get
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
