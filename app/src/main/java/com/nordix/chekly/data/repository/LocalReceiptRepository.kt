@@ -110,11 +110,20 @@ internal class LocalReceiptRepository(
         }
     }
 
+    override suspend fun deleteReceipt(id: String) {
+        withContext(ioDispatcher) {
+            saveLock.withLock {
+                val snapshot = loadIfNeeded()
+                if (snapshot.any { it.id == id }) persist(snapshot.filterNot { it.id == id })
+            }
+        }
+    }
+
     private suspend fun readReceipts(): List<Receipt> =
         receipts.value ?: saveLock.withLock { loadIfNeeded() }
 
     private suspend fun loadIfNeeded(): List<Receipt> =
-        receipts.value ?: storage.load().ifEmpty { sampleReceipts }.also { receipts.value = it }
+        receipts.value ?: (storage.load() ?: sampleReceipts).also { receipts.value = it }
 
     private suspend fun persist(updated: List<Receipt>) {
         storage.save(updated)

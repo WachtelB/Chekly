@@ -6,6 +6,9 @@ import androidx.room.Room
 import com.nordix.chekly.data.local.DataStoreHistorySettingsRepository
 import com.nordix.chekly.data.local.MIGRATION_1_2
 import com.nordix.chekly.data.local.MIGRATION_2_3
+import com.nordix.chekly.data.local.MIGRATION_3_6
+import com.nordix.chekly.data.local.MIGRATION_4_6
+import com.nordix.chekly.data.local.MIGRATION_5_6
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
 import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
@@ -51,7 +54,8 @@ class CheklyApplication : Application() {
                 this,
                 ReceiptDatabase::class.java,
                 noBackupFilesDir.resolve("history_cache.db").absolutePath
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_6, MIGRATION_4_6, MIGRATION_5_6)
+                .build()
             val remote = KtorReceiptRemoteDataSource(
                 clientProvider = { createHistoryHttpClient(baseUrl, tokenProvider = historyToken::get) },
                 logRequest = { message -> if (BuildConfig.DEBUG) Log.d(NETWORK_LOG_TAG, message) }

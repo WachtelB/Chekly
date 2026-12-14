@@ -1,5 +1,6 @@
 package com.nordix.chekly.history
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -27,6 +28,8 @@ internal class ReceiptDetailViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReceiptDetailState>(ReceiptDetailState.Loading)
     val state = _state.asStateFlow()
+    private val _deleteState = MutableStateFlow(ReceiptDeleteState.Idle)
+    val deleteState = _deleteState.asStateFlow()
     private var loadedId: String? = null
     private var loadJob: Job? = null
 
@@ -65,6 +68,27 @@ internal class ReceiptDetailViewModel(
     }.catch { failure ->
         if (failure !is IOException) throw failure
         emit((failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable)
+    }
+
+    fun deleteReceipt() {
+        val content = state.value as? ReceiptDetailState.Content ?: return
+        if (deleteState.value == ReceiptDeleteState.Deleting || deleteState.value == ReceiptDeleteState.Deleted) return
+        _deleteState.value = ReceiptDeleteState.Deleting
+        viewModelScope.launch {
+            val id = content.receipt.id
+            try {
+                receipts.deleteReceipt(id)
+            } catch (_: IOException) {
+                _deleteState.value = ReceiptDeleteState.Failed
+                return@launch
+            }
+            try {
+                photos.save(id, null)
+            } catch (_: IOException) {
+                Log.w("ReceiptDetail", "Could not remove receipt photo")
+            }
+            _deleteState.value = ReceiptDeleteState.Deleted
+        }
     }
 
     fun updateToken(token: String) = onTokenChanged(token)

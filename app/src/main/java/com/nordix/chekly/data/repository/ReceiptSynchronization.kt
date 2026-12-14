@@ -39,8 +39,22 @@ internal class ReceiptSynchronization(
     }
 
     internal suspend fun syncPending(): Duration? {
+        for (id in local.pendingDeletions()) {
+            try {
+                remote.deleteReceipt(id)
+            } catch (failure: IOException) {
+                when (val error = (failure as? ReceiptRequestException)?.error) {
+                    ReceiptRequestError.NotFound -> Unit
+                    ReceiptRequestError.Unauthorized -> return null
+                    is ReceiptRequestError.RateLimited -> return maxOf(RETRY_DELAY, error.retryAfter)
+                    else -> return RETRY_DELAY
+                }
+            }
+            local.confirmDeletion(id)
+        }
         val blockedReceipts = mutableSetOf<String>()
         for (change in local.pendingChanges()) {
+            if (local.isDeleted(change.receipt.id)) continue
             if (change.receipt.id in blockedReceipts) continue
             try {
                 confirm(change, send(change))

@@ -18,4 +18,6 @@ internal interface ReceiptRemoteDataSource {
     suspend fun saveReceipt(receipt: Receipt): Receipt
 
     suspend fun createReceipt(receipt: Receipt): Receipt
+
+    suspend fun deleteReceipt(id: String)
 }
