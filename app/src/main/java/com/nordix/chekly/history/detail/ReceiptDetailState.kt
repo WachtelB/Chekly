@@ -15,3 +15,10 @@ internal sealed interface ReceiptDetailState {
     ) : ReceiptDetailState
     data class Error(val error: ReceiptRequestError) : ReceiptDetailState
 }
+
+internal enum class ReceiptDeleteState {
+    Idle,
+    Deleting,
+    Deleted,
+    Failed
+}

@@ -14,10 +14,19 @@ internal class ReceiptSynchronization(
     private val confirm: suspend (PendingReceiptChange, Receipt) -> Unit
 ) {
     suspend fun syncPending(): ReceiptRequestError? {
+        for (id in local.pendingDeletions()) {
+            try {
+                remote.deleteReceipt(id)
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                if (error != ReceiptRequestError.NotFound) return error
+            }
+            local.confirmDeletion(id)
+        }
         val blockedReceipts = mutableSetOf<String>()
         var firstConflict: ReceiptRequestError? = null
         for (change in local.pendingChanges()) {
-            if (change.receipt.id in blockedReceipts) continue
+            if (change.receipt.id in blockedReceipts || local.isDeleted(change.receipt.id)) continue
             try {
                 confirm(change, send(change))
             } catch (failure: IOException) {

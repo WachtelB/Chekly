@@ -30,4 +30,6 @@ internal abstract class FakeReceiptRepository : ReceiptRepository {
     override suspend fun saveReceipt(receipt: Receipt): Receipt = error("Unexpected saveReceipt")
 
     override suspend fun createReceipt(receipt: Receipt): Receipt = error("Unexpected createReceipt")
+
+    override suspend fun deleteReceipt(id: String): Unit = error("Unexpected deleteReceipt")
 }

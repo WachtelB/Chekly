@@ -8,6 +8,7 @@ import com.nordix.chekly.data.local.dao.ReceiptDao
 import com.nordix.chekly.data.local.dao.ReceiptSyncRunDao
 import com.nordix.chekly.data.local.entity.HistorySyncEntity
 import com.nordix.chekly.data.local.entity.PendingReceiptChangeEntity
+import com.nordix.chekly.data.local.entity.ReceiptDeletionEntity
 import com.nordix.chekly.data.local.entity.ReceiptEntity
 import com.nordix.chekly.data.local.entity.ReceiptItemEntity
 import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
@@ -18,9 +19,10 @@ import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
         ReceiptItemEntity::class,
         HistorySyncEntity::class,
         PendingReceiptChangeEntity::class,
-        ReceiptSyncRunEntity::class
+        ReceiptSyncRunEntity::class,
+        ReceiptDeletionEntity::class
     ],
-    version = 5
+    version = 7
 )
 internal abstract class ReceiptDatabase : RoomDatabase() {
     abstract fun receiptDao(): ReceiptDao
@@ -82,5 +84,47 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetSpentRub INTEGER")
         db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetLimitRub INTEGER")
+    }
+}
+
+internal val MIGRATION_4_7 = mergeReceiptTables(4)
+internal val MIGRATION_5_7 = mergeReceiptTables(5)
+internal val MIGRATION_6_7 = mergeReceiptTables(6)
+
+private fun mergeReceiptTables(fromVersion: Int): Migration = object : Migration(fromVersion, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS receipt_deletions (
+                receiptId TEXT PRIMARY KEY NOT NULL,
+                year INTEGER NOT NULL,
+                monthIndex INTEGER NOT NULL,
+                pending INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS receipt_sync_runs (
+                workId TEXT PRIMARY KEY NOT NULL,
+                monthIndex INTEGER NOT NULL,
+                year INTEGER NOT NULL,
+                requestedAtMillis INTEGER NOT NULL,
+                stage TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                failure TEXT,
+                budgetSpentRub INTEGER,
+                budgetLimitRub INTEGER
+            )""".trimIndent()
+        )
+        val columns = db.query("PRAGMA table_info(receipt_sync_runs)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+            }
+        }
+        if ("budgetSpentRub" !in columns) {
+            db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetSpentRub INTEGER")
+        }
+        if ("budgetLimitRub" !in columns) {
+            db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetLimitRub INTEGER")
+        }
     }
 }

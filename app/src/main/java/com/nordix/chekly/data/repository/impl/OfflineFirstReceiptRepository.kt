@@ -3,6 +3,7 @@ package com.nordix.chekly.data.repository.impl
 import com.nordix.chekly.data.model.search.HistorySync
 import com.nordix.chekly.data.model.sync.PendingReceiptChange
 import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.search.ReceiptPage
 import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.error.ReceiptRequestException
@@ -30,7 +31,7 @@ internal class OfflineFirstReceiptRepository(
 
     suspend fun syncPending() = synchronization.syncPending()
 
-    suspend fun hasPendingSync() = local.pendingChanges().isNotEmpty()
+    suspend fun hasPendingSync() = local.pendingChanges().isNotEmpty() || local.pendingDeletions().isNotEmpty()
 
     override fun observeSyncStatuses() = local.observeChanges()
 
@@ -53,23 +54,29 @@ internal class OfflineFirstReceiptRepository(
     ): ReceiptPage {
         val request = if (query.isEmpty() && cursor == null) nextSequence() else null
         val result = remote.searchReceipts(period, query, category, sortOrder, cursor)
-        val page = result.toReceiptPage()
-        if (request == null) {
-            local.store(result.receipts)
-        } else {
-            storeRefresh(SyncKey(period, category, sortOrder), request, result.receipts, page)
+        return cacheWrites.withLock {
+            val page = pageWithLocalDeletions(period, category, result.receipts, result.toReceiptPage())
+            if (request == null) {
+                local.store(result.receipts)
+            } else {
+                storeRefresh(SyncKey(period, category, sortOrder), request, result.receipts, page)
+            }
+            page
         }
-        return page
     }
 
     override suspend fun refreshPeriod(period: SelectedPeriod) {
         val request = nextSequence()
         val receipts = remote.loadMonthReceipts(period)
         val page = ReceiptPage(receipts.isNotEmpty(), receipts.sumOf { it.amountRub }, nextCursor = null)
-        storeRefresh(SyncKey(period, null, ReceiptSortOrder.BY_DATE_DESC), request, receipts, page)
+        cacheWrites.withLock {
+            val visiblePage = pageWithLocalDeletions(period, null, receipts, page)
+            storeRefresh(SyncKey(period, null, ReceiptSortOrder.BY_DATE_DESC), request, receipts, visiblePage)
+        }
     }
 
     override suspend fun refreshReceipt(id: String) {
+        if (local.isDeleted(id)) throw ReceiptRequestException(ReceiptRequestError.NotFound)
         if (local.hasPendingChange(id)) return
         val receipt = remote.loadReceipt(id)
         local.store(listOf(receipt))
@@ -85,19 +92,39 @@ internal class OfflineFirstReceiptRepository(
 
     override suspend fun createReceipt(receipt: Receipt): Receipt = storeLocalChange(receipt, isCreation = true)
 
+    override suspend fun deleteReceipt(id: String) {
+        cacheWrites.withLock {
+            val period = local.deleteLocal(id) ?: return
+            lastMutations[period] = ++sequence
+        }
+        onReceiptChanged()
+    }
+
     private suspend fun nextSequence(): Long = cacheWrites.withLock { ++sequence }
 
     private suspend fun storeRefresh(key: SyncKey, request: Long, receipts: List<Receipt>, page: ReceiptPage) {
-        cacheWrites.withLock {
-            val lastMutation = lastMutations[key.period] ?: 0L
-            val lastRefresh = savedRefreshes[key] ?: 0L
-            if (request < lastMutation || request < lastRefresh) {
-                local.store(receipts)
-            } else {
-                local.storePage(receipts, key.period, key.category, key.sortOrder, HistorySync(page, now()))
-                savedRefreshes[key] = request
-            }
+        val lastMutation = lastMutations[key.period] ?: 0L
+        val lastRefresh = savedRefreshes[key] ?: 0L
+        if (request < lastMutation || request < lastRefresh) {
+            local.store(receipts)
+        } else {
+            local.storePage(receipts, key.period, key.category, key.sortOrder, HistorySync(page, now()))
+            savedRefreshes[key] = request
         }
+    }
+
+    private suspend fun pageWithLocalDeletions(
+        period: SelectedPeriod,
+        category: String?,
+        incoming: List<Receipt>,
+        page: ReceiptPage
+    ): ReceiptPage {
+        if (!local.hasPendingDeletion(period)) return page
+        local.store(incoming)
+        val visible = local.observeForPeriod(period).first()
+        val total = visible.filter { category == null || ReceiptCategory.matches(it.category, category) }
+            .sumOf { it.amountRub }
+        return page.copy(hasAnyInPeriod = visible.isNotEmpty(), totalSpentRub = total)
     }
 
     private suspend fun storeLocalChange(receipt: Receipt, isCreation: Boolean): Receipt {

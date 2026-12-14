@@ -19,12 +19,12 @@ internal class PrefsReceiptStorage(
     private val appContext = context.applicationContext
     private val preferences by lazy { appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE) }
 
-    suspend fun load(): List<Receipt> = withContext(ioDispatcher) {
-        val saved = preferences.getString(KEY_RECEIPTS, null) ?: return@withContext emptyList()
+    suspend fun load(): List<Receipt>? = withContext(ioDispatcher) {
+        val saved = preferences.getString(KEY_RECEIPTS, null) ?: return@withContext null
         try {
             Json.decodeFromString<List<Receipt>>(saved)
         } catch (_: SerializationException) {
-            emptyList()
+            null
         }
     }
 

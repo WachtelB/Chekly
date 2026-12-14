@@ -204,6 +204,42 @@ class ReceiptRoomTest {
         }
     }
 
+    @Test
+    fun offlineDeletionSurvivesReopenAndRejectsLateServerData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "offline-delete-${UUID.randomUUID()}.db"
+        var database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name).build()
+        val original = sampleReceipts.first()
+        val remote = TestRemote().apply { latest = original }
+        try {
+            val local = RoomReceiptLocalDataSource(database.receiptDao())
+            val repository = OfflineFirstReceiptRepository(remote, local)
+            local.store(listOf(original))
+            repository.saveReceipt(original.copy(shopName = "Локальная правка"))
+            repository.deleteReceipt(original.id)
+            assertTrue(local.pendingChanges().isEmpty())
+            assertEquals(null, repository.observeReceipt(original.id).first())
+
+            database.close()
+            database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name).build()
+            val reopened = RoomReceiptLocalDataSource(database.receiptDao())
+            val sync = ReceiptSynchronization(remote, reopened, reopened::confirmChange)
+            sync.syncPending()
+            assertEquals(listOf(original.id), reopened.pendingDeletions())
+            assertEquals(original, remote.latest)
+
+            remote.online = true
+            sync.syncPending()
+            assertEquals(null, remote.latest)
+            assertTrue(reopened.pendingDeletions().isEmpty())
+            reopened.store(listOf(original))
+            assertEquals(null, reopened.observeReceipt(original.id).first())
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     private class TestReceiptSource(private val receipts: List<Receipt>) : ReceiptRemoteDataSource {
         var searchRequests = 0
             private set
@@ -229,6 +265,8 @@ class ReceiptRoomTest {
         override suspend fun saveReceipt(receipt: Receipt) = receipt.copy(version = receipt.version + 1)
 
         override suspend fun createReceipt(receipt: Receipt) = receipt
+
+        override suspend fun deleteReceipt(id: String): Unit = error("Unexpected deleteReceipt")
     }
 
     private class TestRemote : ReceiptRemoteDataSource {
@@ -261,6 +299,11 @@ class ReceiptRoomTest {
             latest = saved
             writes.add(receipt.shopName)
             return saved
+        }
+
+        override suspend fun deleteReceipt(id: String) {
+            requireConnection()
+            if (latest?.id == id) latest = null
         }
 
         private fun requireConnection() {

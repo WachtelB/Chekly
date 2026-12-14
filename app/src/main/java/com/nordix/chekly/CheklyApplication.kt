@@ -9,6 +9,9 @@ import com.nordix.chekly.data.local.MIGRATION_1_2
 import com.nordix.chekly.data.local.MIGRATION_2_3
 import com.nordix.chekly.data.local.MIGRATION_3_4
 import com.nordix.chekly.data.local.MIGRATION_4_5
+import com.nordix.chekly.data.local.MIGRATION_4_7
+import com.nordix.chekly.data.local.MIGRATION_5_7
+import com.nordix.chekly.data.local.MIGRATION_6_7
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
 import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
@@ -52,7 +55,8 @@ class CheklyApplication : Application() {
             this,
             ReceiptDatabase::class.java,
             noBackupFilesDir.resolve("history_cache.db").absolutePath
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_4_7, MIGRATION_5_7, MIGRATION_6_7)
+            .build()
     }
 
     internal val receiptSyncScheduler by lazy {

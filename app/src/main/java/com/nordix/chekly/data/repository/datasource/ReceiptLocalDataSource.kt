@@ -27,4 +27,9 @@ internal interface ReceiptLocalDataSource {
     suspend fun pendingChanges(): List<PendingReceiptChange>
     suspend fun confirmChange(change: PendingReceiptChange, receipt: Receipt)
     suspend fun markConflict(change: PendingReceiptChange)
+    suspend fun isDeleted(id: String): Boolean
+    suspend fun deleteLocal(id: String): SelectedPeriod?
+    suspend fun pendingDeletions(): List<String>
+    suspend fun hasPendingDeletion(period: SelectedPeriod): Boolean
+    suspend fun confirmDeletion(id: String)
 }

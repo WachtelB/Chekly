@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.nordix.chekly.data.local.entity.HistorySyncEntity
 import com.nordix.chekly.data.local.entity.PendingReceiptChangeEntity
+import com.nordix.chekly.data.local.entity.ReceiptDeletionEntity
 import com.nordix.chekly.data.local.entity.PendingReceiptStatus
 import com.nordix.chekly.data.local.entity.ReceiptEntity
 import com.nordix.chekly.data.local.entity.ReceiptItemEntity
@@ -52,6 +53,27 @@ internal abstract class ReceiptDao {
         ORDER BY id""")
     abstract suspend fun pendingChanges(): List<PendingReceiptChangeEntity>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM receipt_deletions WHERE receiptId = :id)")
+    abstract suspend fun isDeleted(id: String): Boolean
+
+    @Query("SELECT receiptId FROM receipt_deletions WHERE pending = 1")
+    abstract suspend fun pendingDeletions(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM receipt_deletions WHERE pending = 1 AND year = :year AND monthIndex = :monthIndex)")
+    abstract suspend fun hasPendingDeletion(year: Int, monthIndex: Int): Boolean
+
+    @Query("SELECT * FROM receipt_deletions WHERE receiptId = :id")
+    protected abstract suspend fun readDeletion(id: String): ReceiptDeletionEntity?
+
+    @Insert
+    protected abstract suspend fun enqueueDeletion(deletion: ReceiptDeletionEntity)
+
+    @Query("UPDATE receipt_deletions SET pending = 0 WHERE receiptId = :id")
+    protected abstract suspend fun completeDeletion(id: String)
+
+    @Query("DELETE FROM receipts WHERE id = :id")
+    protected abstract suspend fun deleteReceipt(id: String)
+
     @Insert
     protected abstract suspend fun enqueue(change: PendingReceiptChangeEntity)
 
@@ -77,7 +99,9 @@ internal abstract class ReceiptDao {
     open suspend fun saveAll(receipts: List<ReceiptWithItems>) {
         for (row in receipts) {
             val receipt = row.receipt
-            if (hasPendingChange(receipt.id) || (versionOf(receipt.id) ?: 0L) > receipt.version) continue
+            if (isDeleted(receipt.id) || hasPendingChange(receipt.id) ||
+                (versionOf(receipt.id) ?: 0L) > receipt.version
+            ) continue
             replaceReceipt(row)
         }
     }
@@ -93,6 +117,7 @@ internal abstract class ReceiptDao {
         receipt: ReceiptWithItems,
         change: PendingReceiptChangeEntity
     ): ReceiptWithItems {
+        if (isDeleted(receipt.receipt.id)) throw ReceiptRequestException(ReceiptRequestError.NotFound)
         val current = readReceipt(receipt.receipt.id)
         val saved = if (change.isCreation) {
             if (current != null) {
@@ -120,6 +145,23 @@ internal abstract class ReceiptDao {
         deleteChange(changeId)
         saveAll(listOf(receipt))
         invalidateSync(receipt.receipt.year, receipt.receipt.monthIndex)
+    }
+
+    @Transaction
+    open suspend fun deleteLocal(id: String): ReceiptDeletionEntity? {
+        val receipt = readReceipt(id)?.receipt ?: return null
+        val deletion = ReceiptDeletionEntity(id, receipt.year, receipt.monthIndex)
+        enqueueDeletion(deletion)
+        deleteReceipt(id)
+        invalidateSync(receipt.year, receipt.monthIndex)
+        return deletion
+    }
+
+    @Transaction
+    open suspend fun confirmDeletion(id: String) {
+        val deletion = readDeletion(id) ?: return
+        completeDeletion(id)
+        invalidateSync(deletion.year, deletion.monthIndex)
     }
 
     private suspend fun replaceReceipt(receipt: ReceiptWithItems) {

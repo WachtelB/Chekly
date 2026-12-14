@@ -8,7 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nordix.chekly.data.local.MIGRATION_1_2
 import com.nordix.chekly.data.local.MIGRATION_2_3
 import com.nordix.chekly.data.local.MIGRATION_3_4
-import com.nordix.chekly.data.local.MIGRATION_4_5
+import com.nordix.chekly.data.local.MIGRATION_4_7
+import com.nordix.chekly.data.local.MIGRATION_5_7
+import com.nordix.chekly.data.local.MIGRATION_6_7
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,10 +48,10 @@ class ReceiptMigrationTest {
                 database.execSQL("INSERT INTO receipts VALUES ('old', 'Магазин', 'Москва', 'Продукты', '25 окт. 2026, 18:40', 9, 2026, 3)")
                 database.execSQL("INSERT INTO receipt_items VALUES ('old', 'item', 0, 'Яблоко', 2, 150)")
             }
-            helper.runMigrationsAndValidate(name, 5, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).close()
+            helper.runMigrationsAndValidate(name, 7, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_7).close()
 
             val database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_7).build()
             try {
                 val store = RoomReceiptLocalDataSource(database.receiptDao())
                 val receipt = checkNotNull(store.observeReceipt("old").first())
@@ -76,12 +79,12 @@ class ReceiptMigrationTest {
                     "INSERT INTO pending_receipt_changes (receiptId, payload, isCreation, conflicted) VALUES ('pending', '{}', 1, 0)"
                 )
             }
-            helper.runMigrationsAndValidate(name, 5, true, MIGRATION_3_4, MIGRATION_4_5).close()
+            helper.runMigrationsAndValidate(name, 7, true, MIGRATION_3_4, MIGRATION_4_7).close()
 
             val queued = ReceiptSyncRunEntity("work-id", 9, 2026, 1000)
             val downloading = queued.copy(stage = ReceiptSyncStage.Downloading, attempt = 1)
             val database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5).build()
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_7).build()
             try {
                 assertEquals(true, database.receiptDao().hasPendingChange("pending"))
                 database.receiptSyncRunDao().save(downloading)
@@ -90,7 +93,7 @@ class ReceiptMigrationTest {
                 database.close()
             }
             val reopened = Room.databaseBuilder(context, ReceiptDatabase::class.java, name)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5).build()
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_7).build()
             try {
                 assertEquals(downloading, reopened.receiptSyncRunDao().latest())
             } finally {
@@ -109,7 +112,7 @@ class ReceiptMigrationTest {
             helper.createDatabase(name, 4).use { database ->
                 database.execSQL("INSERT INTO receipt_sync_runs VALUES ('work-id', 9, 2026, 1000, 'Downloading', 1, NULL)")
             }
-            helper.runMigrationsAndValidate(name, 5, true, MIGRATION_4_5).close()
+            helper.runMigrationsAndValidate(name, 7, true, MIGRATION_4_7).close()
 
             val database = Room.databaseBuilder(context, ReceiptDatabase::class.java, name).build()
             try {
@@ -136,6 +139,59 @@ class ReceiptMigrationTest {
             }
         } finally {
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun migrationFromLab9Version6PreservesDeletionQueue() {
+        val name = "receipt-lab9-migration-${UUID.randomUUID()}.db"
+        try {
+            helper.createDatabase(name, 6).use { database ->
+                database.execSQL("INSERT INTO receipt_deletions VALUES ('deleted', 2026, 9, 1)")
+            }
+            helper.runMigrationsAndValidate(name, 7, true, MIGRATION_6_7).use { database ->
+                database.query("SELECT receiptId FROM receipt_deletions WHERE pending = 1").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("deleted", it.getString(0))
+                }
+            }
+        } finally {
+            instrumentation.targetContext.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun migrationKeepsLab10SyncHistoryFromVersion5Or6() {
+        val context = instrumentation.targetContext
+        for (visitedLab9 in listOf(false, true)) {
+            val name = "receipt-lab10-history-${UUID.randomUUID()}.db"
+            try {
+                helper.createDatabase(name, 5).use { database ->
+                    database.execSQL(
+                        "INSERT INTO receipt_sync_runs VALUES ('run', 9, 2026, 1000, 'Succeeded', 1, NULL, 300, 1000)"
+                    )
+                    if (visitedLab9) {
+                        database.execSQL(
+                            """CREATE TABLE receipt_deletions (
+                                receiptId TEXT PRIMARY KEY NOT NULL,
+                                year INTEGER NOT NULL,
+                                monthIndex INTEGER NOT NULL,
+                                pending INTEGER NOT NULL
+                            )""".trimIndent()
+                        )
+                        database.version = 6
+                    }
+                }
+                val oldVersionMigration = if (visitedLab9) MIGRATION_6_7 else MIGRATION_5_7
+                helper.runMigrationsAndValidate(name, 7, true, oldVersionMigration).use { database ->
+                    database.query("SELECT budgetSpentRub FROM receipt_sync_runs WHERE workId = 'run'").use {
+                        assertTrue(it.moveToFirst())
+                        assertEquals(300L, it.getLong(0))
+                    }
+                }
+            } finally {
+                context.deleteDatabase(name)
+            }
         }
     }
 }

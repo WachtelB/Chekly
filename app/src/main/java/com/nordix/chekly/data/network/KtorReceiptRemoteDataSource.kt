@@ -16,6 +16,7 @@ import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareDelete
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.preparePut
@@ -86,6 +87,10 @@ internal class KtorReceiptRemoteDataSource(
             setBody(ReceiptMapper.toCreateDto(receipt))
         }
     }) { ReceiptMapper.toDomain(it.body<ReceiptDto>()).checkId(receipt.id) }
+
+    override suspend fun deleteReceipt(id: String) = execute("DELETE /api/receipts/{id}", request = {
+        prepareDelete("receipts") { url { appendPathSegments(id, encodeSlash = true) } }
+    }) { }
 
     private fun Receipt.checkId(requestedId: String): Receipt {
         if (id != requestedId) throw ReceiptRequestException(ReceiptRequestError.InvalidData)

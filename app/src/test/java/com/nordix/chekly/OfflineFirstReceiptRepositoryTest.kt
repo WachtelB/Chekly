@@ -72,6 +72,8 @@ class OfflineFirstReceiptRepositoryTest {
         override suspend fun saveReceipt(receipt: Receipt): Receipt = receipt.copy(version = receipt.version + 1)
 
         override suspend fun createReceipt(receipt: Receipt): Receipt = error("Unexpected createReceipt")
+
+        override suspend fun deleteReceipt(id: String): Unit = error("Unexpected deleteReceipt")
     }
 
     private class TestLocal(receipt: Receipt) : ReceiptLocalDataSource {
@@ -123,5 +125,15 @@ class OfflineFirstReceiptRepositoryTest {
             error("Unexpected sync confirmation")
 
         override suspend fun markConflict(change: PendingReceiptChange) = error("Unexpected sync conflict")
+
+        override suspend fun isDeleted(id: String) = false
+
+        override suspend fun deleteLocal(id: String): SelectedPeriod? = error("Unexpected deleteLocal")
+
+        override suspend fun pendingDeletions(): List<String> = emptyList()
+
+        override suspend fun hasPendingDeletion(period: SelectedPeriod) = false
+
+        override suspend fun confirmDeletion(id: String): Unit = error("Unexpected confirmDeletion")
     }
 }

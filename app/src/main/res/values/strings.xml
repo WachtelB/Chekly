@@ -163,6 +163,10 @@
     <string name="receipt_item_add">Добавить позицию</string>
     <string name="receipt_shop_required">Укажи название магазина.</string>
     <string name="receipt_items_invalid">Проверь название, количество и цену каждой позиции. Сумма позиции может быть от 1 до %1$,d ₽.</string>
+    <string name="receipt_delete">Удалить чек</string>
+    <string name="receipt_delete_title">Удалить чек?</string>
+    <string name="receipt_delete_confirmation">Чек исчезнет из истории и перестанет учитываться в бюджете.</string>
+    <string name="receipt_delete_failed">Не удалось удалить чек. Попробуй ещё раз.</string>
     <string name="receipt_sync_pending">Чек сохранён на устройстве и ожидает синхронизации.</string>
     <string name="receipt_sync_conflict">Изменения сохранены на устройстве. Серверную версию не удалось синхронизировать.</string>
     <string name="history_sync_pending">Есть чеки, ожидающие синхронизации.</string>

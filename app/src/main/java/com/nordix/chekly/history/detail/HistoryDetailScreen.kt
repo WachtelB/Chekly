@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -20,9 +22,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -49,7 +55,32 @@ fun ReceiptDetailScreenContainer(
         viewModel.openReceipt(receiptId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val deletion by viewModel.deleteState.collectAsStateWithLifecycle()
+    var confirmDelete by rememberSaveable(receiptId) { mutableStateOf(false) }
 
+    LaunchedEffect(deletion) {
+        if (deletion == ReceiptDeleteState.Deleted) onBackClick()
+    }
+    if (deletion == ReceiptDeleteState.Deleting || deletion == ReceiptDeleteState.Deleted) {
+        LoadingStateView(modifier)
+        return
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.receipt_delete_title)) },
+            text = { Text(stringResource(R.string.receipt_delete_confirmation)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    viewModel.deleteReceipt()
+                }) { Text(stringResource(R.string.receipt_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.button_cancel)) }
+            }
+        )
+    }
     when (val result = state) {
         ReceiptDetailState.Loading -> LoadingStateView(modifier)
         is ReceiptDetailState.Content -> ReceiptDetailScreen(
@@ -59,7 +90,9 @@ fun ReceiptDetailScreenContainer(
             photoRevision = result.photoRevision,
             syncStatus = result.syncStatus,
             allowEdit = allowEdit,
+            deleteFailed = deletion == ReceiptDeleteState.Failed,
             onEditClick = { onEditClick(receiptId) },
+            onDeleteClick = { confirmDelete = true },
             onBackClick = onBackClick,
             modifier = modifier
         )
@@ -81,7 +114,9 @@ private fun ReceiptDetailScreen(
     photoRevision: Long,
     syncStatus: ReceiptSyncStatus,
     allowEdit: Boolean,
+    deleteFailed: Boolean,
     onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -114,9 +149,22 @@ private fun ReceiptDetailScreen(
                         modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
                     )
                 }
+                IconButton(onClick = onDeleteClick) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.receipt_delete)
+                    )
+                }
             }
         }
 
+        if (deleteFailed) {
+            Text(
+                stringResource(R.string.receipt_delete_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         val notice = when (syncStatus) {
             ReceiptSyncStatus.Conflict -> R.string.receipt_sync_conflict
             ReceiptSyncStatus.Pending -> R.string.receipt_sync_pending

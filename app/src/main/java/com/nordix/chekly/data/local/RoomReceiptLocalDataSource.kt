@@ -82,4 +82,16 @@ internal class RoomReceiptLocalDataSource(private val dao: ReceiptDao) : Receipt
     override suspend fun markConflict(change: PendingReceiptChange) {
         dao.markConflict(change.id)
     }
+
+    override suspend fun isDeleted(id: String) = dao.isDeleted(id)
+
+    override suspend fun deleteLocal(id: String) =
+        dao.deleteLocal(id)?.let { SelectedPeriod(it.monthIndex, it.year) }
+
+    override suspend fun pendingDeletions() = dao.pendingDeletions()
+
+    override suspend fun hasPendingDeletion(period: SelectedPeriod) =
+        dao.hasPendingDeletion(period.year, period.monthIndex)
+
+    override suspend fun confirmDeletion(id: String) = dao.confirmDeletion(id)
 }
