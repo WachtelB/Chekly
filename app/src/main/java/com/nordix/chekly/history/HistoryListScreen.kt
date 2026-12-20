@@ -19,13 +19,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.ReceiptSortOrder
+import com.nordix.chekly.history.components.BudgetLimitsCard
+import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.main.MainAction
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.main.components.CheklySearchField
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
+import com.nordix.chekly.main.components.monthName
 import com.nordix.chekly.main.states.EmptyStateView
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
@@ -43,7 +50,9 @@ fun HistoryListScreenContainer(
         state = state,
         onQueryChange = viewModel::onQueryChange,
         onCategorySelect = viewModel::onCategoryToggle,
+        onSortOrderChange = viewModel::onSortOrderChange,
         onResetFilters = viewModel::onResetFilters,
+        onRetry = viewModel::onRetry,
         onAddReceiptClick = { onMainAction(MainAction.AddReceiptClick) },
         onReceiptClick = onReceiptClick,
         onPrevMonthClick = { onMainAction(MainAction.PrevMonthClick) },
@@ -59,7 +68,9 @@ fun HistoryListScreen(
     state: HistoryUiState,
     onQueryChange: (String) -> Unit,
     onCategorySelect: (String?) -> Unit,
+    onSortOrderChange: (ReceiptSortOrder) -> Unit,
     onResetFilters: () -> Unit,
+    onRetry: () -> Unit,
     onAddReceiptClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onPrevMonthClick: () -> Unit,
@@ -68,100 +79,144 @@ fun HistoryListScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val selectedMonthName = monthName(state.selectedMonthIndex)
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
-            periodText = state.periodText,
+            periodText = stringResource(R.string.period_month_year, selectedMonthName, state.selectedYear),
             onPrevClick = onPrevMonthClick,
             onNextClick = onNextMonthClick,
             onProfileClick = onProfileClick,
             onPeriodClick = onPeriodClick
         )
 
-        Text(
-            text = "История покупок",
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(
-                start = CheklyDimens.ScreenPadding,
-                end = CheklyDimens.ScreenPadding,
-                top = CheklyDimens.ScreenPadding
-            )
-        )
-
-        CheklySearchField(
-            query = state.query,
-            onQueryChange = onQueryChange,
-            placeholderText = "Поиск по магазину или товару…",
-            modifier = Modifier.padding(
-                horizontal = CheklyDimens.ScreenPadding,
-                vertical = CheklyDimens.SpacingSmall
-            )
-        )
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = CheklyDimens.ScreenPadding),
-            horizontalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall),
-            modifier = Modifier.fillMaxWidth()
+        val itemPadding = Modifier.padding(horizontal = CheklyDimens.ScreenPadding)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = CheklyDimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
         ) {
             item {
-                FilterChip(
-                    selected = state.selectedCategory == null,
-                    onClick = { onCategorySelect(null) },
-                    label = { Text("Все") }
+                Text(
+                    text = stringResource(R.string.history_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = itemPadding
                 )
             }
-            items(state.availableCategories) { category ->
-                FilterChip(
-                    selected = state.selectedCategory == category,
-                    onClick = { onCategorySelect(category) },
-                    label = { Text(category) }
-                )
-            }
-        }
 
-        when (val result = state.result) {
-            HistoryListResult.Loading -> LoadingStateView()
-            is HistoryListResult.Error -> ErrorStateView(
-                message = result.message,
-                buttonText = stringResource(R.string.history_reset_filters),
-                onRetryClick = onResetFilters
-            )
-            HistoryListResult.Empty -> {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                CheklySearchField(
+                    query = state.query,
+                    onQueryChange = onQueryChange,
+                    placeholderText = stringResource(R.string.history_search_placeholder),
+                    modifier = itemPadding
+                )
+            }
+
+            item {
+                HistoryCategoryFilters(
+                    selectedCategory = state.selectedCategory,
+                    onCategorySelect = onCategorySelect
+                )
+            }
+
+            item {
+                HistorySortMenu(
+                    sortOrder = state.sortOrder,
+                    onSortOrderChange = onSortOrderChange,
+                    modifier = itemPadding
+                )
+            }
+
+            when (val result = state.result) {
+                HistoryListResult.Loading -> item { LoadingStateView() }
+                is HistoryListResult.Error -> item {
+                    ErrorStateView(
+                        message = stringResource(result.messageRes),
+                        buttonText = stringResource(R.string.button_retry),
+                        onRetryClick = onRetry
+                    )
+                }
+                HistoryListResult.Empty -> item {
+                    EmptyStateView(
+                        monthName = selectedMonthName,
+                        year = state.selectedYear,
+                        onAddReceiptClick = onAddReceiptClick,
+                        modifier = itemPadding
+                    )
+                }
+                is HistoryListResult.EmptySearch -> item {
+                    EmptySearchView(result = result, onResetFilters = onResetFilters)
+                }
+                is HistoryListResult.Content -> {
                     item {
-                        EmptyStateView(
-                            monthName = state.selectedMonth,
-                            year = state.selectedYear,
-                            onAddReceiptClick = onAddReceiptClick
+                        BudgetLimitsCard(
+                            totalSpentRub = result.totalSpentRub,
+                            limits = result.limits,
+                            limitsErrorRes = result.limitsErrorRes,
+                            selectedCategory = state.selectedCategory,
+                            onRetry = onRetry,
+                            modifier = itemPadding
                         )
                     }
-                }
-            }
-            HistoryListResult.NoMatches -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(CheklyDimens.ScreenPadding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
-                ) {
-                    Text(stringResource(R.string.history_no_matches))
-                    OutlinedButton(onClick = onResetFilters) {
-                        Text(stringResource(R.string.history_reset_filters))
-                    }
-                }
-            }
-            is HistoryListResult.Content -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(CheklyDimens.ScreenPadding),
-                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
-                ) {
                     items(items = result.receipts, key = { it.id }) { receipt ->
                         ReceiptCard(
                             receipt = receipt,
-                            modifier = Modifier.clickable { onReceiptClick(receipt.id) }
+                            modifier = itemPadding.clickable { onReceiptClick(receipt.id) }
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HistoryCategoryFilters(
+    selectedCategory: String?,
+    onCategorySelect: (String?) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = CheklyDimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+    ) {
+        item {
+            FilterChip(
+                selected = selectedCategory == null,
+                onClick = { onCategorySelect(null) },
+                label = { Text(stringResource(R.string.button_see_all)) }
+            )
+        }
+        items(ReceiptCategory.entries) { category ->
+            FilterChip(
+                selected = selectedCategory == category.storedName,
+                onClick = { onCategorySelect(category.storedName) },
+                label = { Text(stringResource(category.nameRes)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptySearchView(
+    result: HistoryListResult.EmptySearch,
+    onResetFilters: () -> Unit
+) {
+    val message = when {
+        result.query.isNotBlank() -> stringResource(R.string.history_no_matches_query, result.query)
+        result.selectedCategory != null -> {
+            stringResource(R.string.history_no_matches_category, categoryLabel(result.selectedCategory))
+        }
+        else -> stringResource(R.string.history_no_matches)
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(CheklyDimens.ScreenPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+    ) {
+        Text(text = message, textAlign = TextAlign.Center)
+        OutlinedButton(onClick = onResetFilters) {
+            Text(stringResource(R.string.history_reset_filters), textAlign = TextAlign.Center)
         }
     }
 }

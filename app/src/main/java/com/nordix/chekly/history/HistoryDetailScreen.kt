@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -23,9 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nordix.chekly.R
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptRepository
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
@@ -63,8 +68,8 @@ fun ReceiptDetailScreen(
 ) {
     if (receipt == null) {
         ErrorStateView(
-            message = "Чек с ID «$receiptId» не найден или был удалён.",
-            buttonText = "Назад к списку",
+            message = stringResource(R.string.receipt_missing, receiptId),
+            buttonText = stringResource(R.string.receipt_back_to_list),
             onRetryClick = onBackClick,
             modifier = modifier
         )
@@ -84,11 +89,11 @@ fun ReceiptDetailScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад"
+                    contentDescription = stringResource(R.string.button_back)
                 )
             }
             Text(
-                text = "Детали чека",
+                text = stringResource(R.string.receipt_detail_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
@@ -96,84 +101,80 @@ fun ReceiptDetailScreen(
                 Button(onClick = onEditClick) {
                     Icon(Icons.Default.Edit, contentDescription = null)
                     Text(
-                        text = "Изменить",
+                        text = stringResource(R.string.receipt_edit),
                         modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
                     )
                 }
             }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            Column(
+                modifier = Modifier.padding(CheklyDimens.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
+            ) {
+                Text(text = receipt.shopName, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    text = stringResource(
+                        R.string.receipt_category_date,
+                        categoryLabel(receipt.category),
+                        receipt.dateText
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.receipt_address_format, receipt.shopAddress),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+
+                Text(
+                    text = stringResource(R.string.receipt_item_count, receipt.items.size),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(CheklyDimens.CardPadding),
-                        verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
-                    ) {
-                        Text(
-                            text = receipt.shopName,
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Text(
-                            text = "${receipt.category} • ${receipt.dateText}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (receipt.shopAddress.isNotBlank()) {
-                            Text(
-                                text = "Адрес: ${receipt.shopAddress}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        receipt.photoUri?.let { ReceiptPhoto(it) }
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
-
-                        Text(
-                            text = "Позиции в чеке (${receipt.items.size}):",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-
-                        receipt.items.forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "${item.name} × ${item.quantity}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${item.totalRub} ₽",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
-
+                    receipt.photoUri?.let { uri -> item { ReceiptPhoto(uri) } }
+                    items(receipt.items, key = { it.id }) { item ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
                             Text(
-                                text = "${receipt.amountRub} ₽",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                text = stringResource(R.string.receipt_item_quantity_format, item.name, item.quantity),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = stringResource(R.string.receipt_price_format, item.totalRub),
+                                style = MaterialTheme.typography.titleMedium
                             )
                         }
                     }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = CheklyDimens.SpacingSmall))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = stringResource(R.string.receipt_total), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = stringResource(R.string.receipt_price_format, receipt.amountRub),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }

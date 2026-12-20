@@ -4,6 +4,8 @@
     <string name="challenge_description">%1$s: не более %2$d ₽ за %3$d дн.</string>
     <string name="challenge_accept">Принять челлендж</string>
     <string name="challenge_accepted">Челлендж принят!</string>
+    <string name="challenge_accepted_category">Челлендж «%1$s» принят!</string>
+    <string name="challenge_retried">Повторная проверка ссылки выполнена</string>
     <string name="challenge_close">Закрыть</string>
     <string name="challenge_invalid">Некорректная или повреждённая ссылка челленджа</string>
     <string name="button_share">Поделиться</string>
@@ -28,15 +30,99 @@
     <string name="a11y_next_month">Следующий месяц</string>
     <string name="a11y_profile">Профиль пользователя</string>
 
-    <string name="state_empty_title">За %1$s %2$d пока нет чеков</string>    <string name="state_empty_subtitle">Добавьте чек или импортируйте покупки</string>
+    <string name="state_empty_title">За %1$s %2$d пока нет чеков</string>
+    <string name="state_empty_subtitle">Добавьте чек или импортируйте покупки</string>
     <string name="button_add_receipt">Добавить чек</string>
+    <string name="history_title">История покупок</string>
+    <string name="history_search_placeholder">Поиск по магазину или товару…</string>
     <string name="history_no_matches">По заданным фильтрам чеки не найдены</string>
-    <string name="history_reset_filters">Сбросить фильтры</string>
+    <string name="history_no_matches_query">По запросу «%1$s» чеки не найдены</string>
+    <string name="history_no_matches_category">В категории «%1$s» за этот месяц чеков нет</string>
+    <string name="history_reset_filters">Сбросить поиск и фильтры</string>
+    <string name="history_sort_order">Сортировка: %1$s</string>
+    <string name="history_sort_newest">Сначала новые</string>
+    <string name="history_sort_most_expensive">Сначала дороже</string>
+    <string name="history_sort_least_expensive">Сначала дешевле</string>
+    <string name="history_budget_month">Лимит на месяц</string>
+    <string name="history_budget_category">Лимит для категории «%1$s»</string>
+    <string name="history_budget_spent">Потрачено %1$s ₽ из %2$s ₽</string>
+    <string name="history_budget_no_limit">Для этой категории лимит не установлен</string>
+    <string name="history_budget_exceeded">Лимит превышен</string>
+    <string name="history_refresh_limits">Обновить</string>
+    <string name="budget_week">Неделя</string>
+    <string name="budget_month">Месяц</string>
+    <string name="budget_year">Год</string>
+    <string name="budget_week_label">%1$d–%2$d</string>
+    <string name="budget_previous_week">Предыдущая неделя</string>
+    <string name="budget_next_week">Следующая неделя</string>
+    <string name="budget_spent">Потрачено</string>
+    <string name="budget_amount_out_of">%1$s ₽ из %2$s ₽</string>
+    <string name="budget_over_limit">Превышение на %1$s ₽</string>
+    <string name="budget_remaining">Осталось %1$s ₽</string>
+    <string name="budget_category_limits">Лимиты по категориям</string>
+    <string name="budget_category_amounts">%1$s ₽ / %2$s ₽</string>
+    <string name="budget_add_limit">Лимит</string>
+    <string name="budget_no_limits">На этот период лимиты не заданы</string>
+    <string name="budget_edit_category">Изменить лимит для категории «%1$s»</string>
+    <string name="budget_choose_category">Категория: %1$s</string>
+    <string name="budget_limit_amount">Сумма лимита (₽)</string>
+    <string name="budget_remove_limit">Убрать лимит</string>
+    <string name="budget_invalid_amount">Введите сумму от 1 до %1$s ₽</string>
+    <string name="budget_saving">Сохранение…</string>
+    <string name="budget_save_error">Не удалось сохранить лимит. Попробуйте ещё раз.</string>
+    <string name="history_limits_error">Лимиты бюджета временно недоступны</string>
+    <string name="history_search_error">Ошибка фильтрации чеков. Проверьте запрос.</string>
+    <string name="history_load_error">Не удалось загрузить историю</string>
+    <string name="history_demo_period_error">Не удалось загрузить историю за август 2026.</string>
+    <string name="history_clear_search">Очистить поиск</string>
+    <string name="history_select_receipt">Выберите чек в списке, чтобы увидеть позиции и цены</string>
+    <string name="home_select_receipt">Выберите чек слева, чтобы просмотреть его состав</string>
+    <string name="home_demo_period_error">Не удалось загрузить чеки за август 2026.</string>
+    <string name="home_period_selected">Выбран период: %1$s %2$d</string>
+    <string name="home_data_refreshed">Данные успешно обновлены</string>
+    <string name="home_receipt_shop">Чек из магазина «%1$s»</string>
+    <string name="receipt_id_label">ID %1$s</string>
+
+    <string name="category_groceries">Продукты</string>
+    <string name="category_transport">Транспорт</string>
+    <string name="category_cafes">Кафе</string>
+    <string name="category_entertainment">Развлечения</string>
+
+    <string name="receipt_detail_title">Детали чека</string>
+    <string name="receipt_missing">Чек с ID «%1$s» не найден или был удалён.</string>
+    <string name="receipt_back_to_list">Назад к списку</string>
+    <string name="button_back">Назад</string>
+    <string name="receipt_edit">Изменить</string>
+    <string name="receipt_category_date">%1$s • %2$s</string>
+    <string name="receipt_address_format">Адрес: %1$s</string>
+    <string name="receipt_item_count">Позиции в чеке (%1$d):</string>
+    <string name="receipt_item_quantity_format">%1$s × %2$d</string>
+    <string name="formatted_amount_rub">%1$s ₽</string>
+    <string name="receipt_price_format">%1$d ₽</string>
+    <string name="receipt_total">ИТОГО:</string>
+    <string name="receipt_edit_title">Редактирование чека</string>
+    <string name="receipt_edit_missing">Редактируемый чек не найден</string>
+    <string name="receipt_edit_discard_title">Выйти без сохранения?</string>
+    <string name="receipt_edit_discard_message">Введённые изменения чека будут потеряны.</string>
+    <string name="button_leave">Выйти</string>
+    <string name="button_stay">Остаться</string>
+    <string name="button_cancel">Отмена</string>
+    <string name="button_save">Сохранить</string>
     <string name="receipt_shop">Магазин</string>
+    <string name="receipt_shop_address">Адрес магазина</string>
+    <string name="receipt_category_options">Категория (%1$s)</string>
+    <string name="receipt_item_number">Позиция #%1$d</string>
+    <string name="receipt_delete_item">Удалить позицию</string>
+    <string name="receipt_item_name">Название товара</string>
+    <string name="receipt_item_quantity">Кол-во (шт.)</string>
+    <string name="receipt_item_price">Цена за 1 шт. (₽)</string>
+    <string name="receipt_item_subtotal">Сумма: %1$d ₽</string>
+    <string name="receipt_add_item">Добавить позицию</string>
+    <string name="receipt_shop_required">Укажите название магазина</string>
+    <string name="receipt_items_invalid">Проверьте все позиции: укажите название, количество &gt; 0 и цену &gt; 0 ₽</string>
     <string name="receipt_category">Категория</string>
     <string name="receipt_amount">Сумма, ₽</string>
     <string name="receipt_save">Сохранить чек</string>
-    <string name="button_cancel">Отмена</string>
     <string name="receipt_photo_add">Добавить фото чека</string>
     <string name="receipt_photo_replace">Заменить фото</string>
     <string name="receipt_photo_remove">Убрать фото</string>
@@ -57,6 +143,21 @@
     <string name="button_back_home">Вернуться на главную</string>
 
     <string name="sheet_select_month">Выберите месяц и год</string>
+    <string name="period_month_year">%1$s %2$d</string>
+    <string-array name="month_names">
+        <item>Январь</item>
+        <item>Февраль</item>
+        <item>Март</item>
+        <item>Апрель</item>
+        <item>Май</item>
+        <item>Июнь</item>
+        <item>Июль</item>
+        <item>Август</item>
+        <item>Сентябрь</item>
+        <item>Октябрь</item>
+        <item>Ноябрь</item>
+        <item>Декабрь</item>
+    </string-array>
     <string name="button_apply">Применить</string>
 
     <string name="button_retry">Повторить</string>

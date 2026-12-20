@@ -29,6 +29,7 @@ import com.nordix.chekly.main.calculateCategoryExpenses
 import com.nordix.chekly.main.components.MonthlySummaryCard
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
+import com.nordix.chekly.main.components.monthName
 import com.nordix.chekly.main.states.EmptyStateView
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
@@ -43,11 +44,12 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val fontScale = LocalConfiguration.current.fontScale
-    val isLargeFont = fontScale >= 1.5f
+    val isLargeFont = fontScale >= CheklyDimens.LargeFontScale
 
+    val selectedMonthName = monthName(state.selectedMonthIndex)
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
-            periodText = state.periodText,
+            periodText = stringResource(R.string.period_month_year, selectedMonthName, state.selectedYear),
             onPrevClick = { onAction(MainAction.PrevMonthClick) },
             onNextClick = { onAction(MainAction.NextMonthClick) },
             onProfileClick = { onAction(MainAction.ProfileClick) },
@@ -60,7 +62,7 @@ fun MainScreen(
             }
             is MainResult.Error -> {
                 ErrorStateView(
-                    message = result.message,
+                    message = stringResource(result.messageRes),
                     onRetryClick = { onAction(MainAction.Retry) }
                 )
             }
@@ -71,7 +73,7 @@ fun MainScreen(
                 ) {
                     item {
                         EmptyStateView(
-                            monthName = state.selectedMonth,
+                            monthName = selectedMonthName,
                             year = state.selectedYear,
                             onAddReceiptClick = { onAction(MainAction.AddReceiptClick) }
                         )
@@ -176,7 +178,7 @@ private fun MainScreenErrorPreview() {
                 selectedMonthIndex = 7,
                 selectedYear = 2026,
                 result = MainResult.Error(
-                    message = "Не удалось загрузить чеки за август 2026."
+                    messageRes = R.string.home_demo_period_error
                 )
             ),
             onAction = {}

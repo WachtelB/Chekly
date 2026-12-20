@@ -1,32 +1,42 @@
 package com.nordix.chekly.history
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.nordix.chekly.data.MonthlyBudgetLimits
 import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.data.ReceiptSortOrder
+import com.nordix.chekly.data.SelectedPeriod
 
 @Immutable
 sealed interface HistoryListResult {
     data object Loading : HistoryListResult
+
     @Immutable
-    data class Content(val receipts: List<Receipt>) : HistoryListResult
+    data class Content(
+        val receipts: List<Receipt>,
+        val totalSpentRub: Long,
+        val limits: MonthlyBudgetLimits?,
+        @StringRes val limitsErrorRes: Int?
+    ) : HistoryListResult
+
     data object Empty : HistoryListResult
-    data object NoMatches : HistoryListResult
+
     @Immutable
-    data class Error(val message: String) : HistoryListResult
+    data class EmptySearch(
+        val query: String,
+        val selectedCategory: String?
+    ) : HistoryListResult
+
+    @Immutable
+    data class Error(@StringRes val messageRes: Int) : HistoryListResult
 }
 
 @Immutable
 data class HistoryUiState(
     val query: String = "",
     val selectedCategory: String? = null,
-    val selectedMonthIndex: Int = 9,
-    val selectedYear: Int = 2026,
-    val availableCategories: List<String> = listOf("Продукты", "Транспорт", "Кафе", "Развлечения"),
+    val sortOrder: ReceiptSortOrder = ReceiptSortOrder.BY_DATE_DESC,
+    val selectedMonthIndex: Int = SelectedPeriod().monthIndex,
+    val selectedYear: Int = SelectedPeriod().year,
     val result: HistoryListResult = HistoryListResult.Loading
-) {
-    val selectedMonth: String
-        get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }
-
-    val periodText: String
-        get() = "$selectedMonth $selectedYear"
-}
+)

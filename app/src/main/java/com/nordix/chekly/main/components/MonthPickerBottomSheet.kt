@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,30 +44,37 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
+import com.nordix.chekly.data.selectableHistoryYears
 import com.nordix.chekly.ui.theme.CheklyDimens
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-val allMonths = listOf(
-    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
-    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
-)
+@Composable
+internal fun monthName(index: Int): String {
+    val months = stringArrayResource(R.array.month_names)
+    return months.getOrElse(index) { months.first() }
+}
 
-private val availableYears = (1970..2100).toList()
+private val availableYears = selectableHistoryYears.toList()
+private val spinnerItemHeight = 48.dp
+private const val SPINNER_VISIBLE_ITEMS = 3
+private const val SPINNER_HIGHLIGHT_ALPHA = 0.35f
+private const val SPINNER_DIVIDER_ALPHA = 0.5f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthPickerBottomSheet(
-    currentMonth: String,
+    currentMonthIndex: Int,
     currentYear: Int,
     onDismiss: () -> Unit,
-    onApply: (month: String, year: Int) -> Unit
+    onApply: (monthIndex: Int, year: Int) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val initialMonthIndex = allMonths.indexOf(currentMonth).coerceAtLeast(0)
+    val months = stringArrayResource(R.array.month_names)
+    val initialMonthIndex = currentMonthIndex.takeIf { it in months.indices } ?: months.indices.first
     var selectedMonthIndex by rememberSaveable { mutableIntStateOf(initialMonthIndex) }
-    var selectedYear by rememberSaveable { mutableIntStateOf(currentYear.coerceIn(1970, 2100)) }
+    var selectedYear by rememberSaveable { mutableIntStateOf(currentYear.coerceIn(selectableHistoryYears)) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -80,7 +88,7 @@ fun MonthPickerBottomSheet(
             onMonthIndexChanged = { selectedMonthIndex = it },
             onYearChanged = { selectedYear = it },
             onApplyClick = {
-                onApply(allMonths[selectedMonthIndex], selectedYear)
+                onApply(selectedMonthIndex, selectedYear)
             }
         )
     }
@@ -121,7 +129,7 @@ fun MonthYearSpinnerContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             SpinnerWheelPicker(
-                items = allMonths,
+                items = stringArrayResource(R.array.month_names).toList(),
                 initialIndex = selectedMonthIndex,
                 onItemSelected = { index, _ -> onMonthIndexChanged(index) },
                 modifier = Modifier.weight(1.3f)
@@ -160,8 +168,8 @@ fun SpinnerWheelPicker(
     initialIndex: Int,
     onItemSelected: (index: Int, item: String) -> Unit,
     modifier: Modifier = Modifier,
-    itemHeight: Dp = 48.dp,
-    visibleItemsCount: Int = 3
+    itemHeight: Dp = spinnerItemHeight,
+    visibleItemsCount: Int = SPINNER_VISIBLE_ITEMS
 ) {
     val halfVisible = visibleItemsCount / 2
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
@@ -197,17 +205,17 @@ fun SpinnerWheelPicker(
                 .fillMaxWidth()
                 .height(itemHeight)
                 .background(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = SPINNER_HIGHLIGHT_ALPHA),
                     shape = MaterialTheme.shapes.small
                 )
         ) {
             HorizontalDivider(
                 modifier = Modifier.align(Alignment.TopCenter),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = SPINNER_DIVIDER_ALPHA)
             )
             HorizontalDivider(
                 modifier = Modifier.align(Alignment.BottomCenter),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = SPINNER_DIVIDER_ALPHA)
             )
         }
 

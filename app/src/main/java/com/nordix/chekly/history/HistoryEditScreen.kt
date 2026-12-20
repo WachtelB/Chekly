@@ -39,10 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.data.ReceiptCategory
+import androidx.compose.ui.unit.dp
 import com.nordix.chekly.addreceipt.ReceiptPhotoPicker
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -56,7 +57,6 @@ fun ReceiptEditScreenContainer(
     val viewModel: ReceiptEditViewModel = viewModel(key = "edit_$receiptId")
     viewModel.init(receiptId)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val photoSaveError = stringResource(R.string.receipt_photo_save_error)
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onPhotoChange(receiptId, it.toString()) }
     }
@@ -69,7 +69,7 @@ fun ReceiptEditScreenContainer(
 
     if (!state.receiptFound) {
         ErrorStateView(
-            message = "Редактируемый чек не найден",
+            message = stringResource(R.string.receipt_edit_missing),
             onRetryClick = onBack,
             modifier = modifier
         )
@@ -79,17 +79,17 @@ fun ReceiptEditScreenContainer(
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Выйти без сохранения?") },
-            text = { Text("Введённые изменения чека будут потеряны.") },
+            title = { Text(stringResource(R.string.receipt_edit_discard_title)) },
+            text = { Text(stringResource(R.string.receipt_edit_discard_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     viewModel.discardDraft(receiptId)
                     onBack()
-                }) { Text("Выйти") }
+                }) { Text(stringResource(R.string.button_leave)) }
             },
             dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) { Text("Остаться") }
+                TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.button_stay)) }
             }
         )
     }
@@ -102,14 +102,14 @@ fun ReceiptEditScreenContainer(
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
     ) {
         Text(
-            text = "Редактирование чека",
+            text = stringResource(R.string.receipt_edit_title),
             style = MaterialTheme.typography.headlineSmall
         )
 
         OutlinedTextField(
             value = state.shopName,
             onValueChange = { viewModel.onShopNameChange(receiptId, it) },
-            label = { Text("Магазин") },
+            label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -117,7 +117,7 @@ fun ReceiptEditScreenContainer(
         OutlinedTextField(
             value = state.shopAddress,
             onValueChange = { viewModel.onAddressChange(receiptId, it) },
-            label = { Text("Адрес магазина") },
+            label = { Text(stringResource(R.string.receipt_shop_address)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -125,7 +125,10 @@ fun ReceiptEditScreenContainer(
         OutlinedTextField(
             value = state.category,
             onValueChange = { viewModel.onCategoryChange(receiptId, it) },
-            label = { Text("Категория (Продукты, Кафе, Транспорт, Развлечения)") },
+            label = {
+                val categories = ReceiptCategory.entries.map { stringResource(it.nameRes) }
+                Text(stringResource(R.string.receipt_category_options, categories.joinToString()))
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -140,7 +143,7 @@ fun ReceiptEditScreenContainer(
         HorizontalDivider()
 
         Text(
-            text = "Позиции в чеке (${state.items.size}):",
+            text = stringResource(R.string.receipt_item_count, state.items.size),
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -160,7 +163,7 @@ fun ReceiptEditScreenContainer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Позиция #${index + 1}",
+                            text = stringResource(R.string.receipt_item_number, index + 1),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -168,7 +171,7 @@ fun ReceiptEditScreenContainer(
                             IconButton(onClick = { viewModel.onRemoveItem(receiptId, item.id) }) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Удалить позицию",
+                                    contentDescription = stringResource(R.string.receipt_delete_item),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -180,7 +183,7 @@ fun ReceiptEditScreenContainer(
                         onValueChange = {
                             viewModel.onItemChange(receiptId, item.id, it, item.quantityText, item.priceText)
                         },
-                        label = { Text("Название товара") },
+                        label = { Text(stringResource(R.string.receipt_item_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -194,7 +197,7 @@ fun ReceiptEditScreenContainer(
                             onValueChange = {
                                 viewModel.onItemChange(receiptId, item.id, item.name, it, item.priceText)
                             },
-                            label = { Text("Кол-во (шт.)") },
+                            label = { Text(stringResource(R.string.receipt_item_quantity)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -204,7 +207,7 @@ fun ReceiptEditScreenContainer(
                             onValueChange = {
                                 viewModel.onItemChange(receiptId, item.id, item.name, item.quantityText, it)
                             },
-                            label = { Text("Цена за 1 шт. (₽)") },
+                            label = { Text(stringResource(R.string.receipt_item_price)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.3f),
                             singleLine = true
@@ -212,7 +215,7 @@ fun ReceiptEditScreenContainer(
                     }
 
                     Text(
-                        text = "Сумма: ${item.subtotalRub} ₽",
+                        text = stringResource(R.string.receipt_item_subtotal, item.subtotalRub),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -226,7 +229,7 @@ fun ReceiptEditScreenContainer(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(
-                text = "Добавить позицию",
+                text = stringResource(R.string.receipt_add_item),
                 modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
             )
         }
@@ -238,16 +241,16 @@ fun ReceiptEditScreenContainer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
+            Text(text = stringResource(R.string.receipt_total), style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "${state.totalAmountRub} ₽",
+                text = stringResource(R.string.receipt_price_format, state.totalAmountRub),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
-        state.errorText?.let { error ->
-            Text(text = error, color = MaterialTheme.colorScheme.error)
+        state.errorRes?.let { error ->
+            Text(text = stringResource(error), color = MaterialTheme.colorScheme.error)
         }
 
         Row(
@@ -260,13 +263,13 @@ fun ReceiptEditScreenContainer(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Отмена")
+                Text(stringResource(R.string.button_cancel))
             }
             Button(
-                onClick = { viewModel.saveReceipt(receiptId, photoSaveError, onSaved = onBack) },
+                onClick = { viewModel.saveReceipt(receiptId, onSaved = onBack) },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Сохранить")
+                Text(stringResource(R.string.button_save))
             }
         }
 

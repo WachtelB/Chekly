@@ -1,45 +1,23 @@
 package com.nordix.chekly.history
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.nordix.chekly.R
 import com.nordix.chekly.data.ReceiptItem
 import com.nordix.chekly.data.ReceiptRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-@Immutable
-@Serializable
-data class EditableReceiptItem(
-    val id: String,
-    val name: String,
-    val quantityText: String,
-    val priceText: String
-) {
-    val subtotalRub: Long
-        get() = (quantityText.toIntOrNull()?.coerceAtLeast(0) ?: 0) *
-                (priceText.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
-}
-
-@Immutable
-data class ReceiptEditUiState(
-    val receiptFound: Boolean = true,
-    val shopName: String = "",
-    val shopAddress: String = "",
-    val category: String = "",
-    val dateText: String = "",
-    val items: List<EditableReceiptItem> = emptyList(),
-    val photoUri: String? = null,
-    val hasUnsavedChanges: Boolean = false,
-    val errorText: String? = null
-) {
-    val totalAmountRub: Long
-        get() = items.sumOf { it.subtotalRub }
-}
+private const val KEY_ITEMS_PREFIX = "edit_items_json_"
+private const val KEY_SHOP_PREFIX = "edit_shop_"
+private const val KEY_ADDRESS_PREFIX = "edit_addr_"
+private const val KEY_CATEGORY_PREFIX = "edit_cat_"
+private const val KEY_DATE_PREFIX = "edit_date_"
+private const val KEY_PHOTO_PREFIX = "edit_photo_"
+private const val KEY_DIRTY_PREFIX = "edit_dirty_"
 
 class ReceiptEditViewModel(
     private val savedStateHandle: SavedStateHandle
@@ -59,7 +37,7 @@ class ReceiptEditViewModel(
             return
         }
 
-        val savedItemsJson = savedStateHandle.get<String>("edit_items_json_$receiptId")
+        val savedItemsJson = savedStateHandle.get<String>("${KEY_ITEMS_PREFIX}$receiptId")
         val initialItems = savedItemsJson?.let {
             runCatching { Json.decodeFromString<List<EditableReceiptItem>>(it) }.getOrNull()
         } ?: receipt.items.map {
@@ -71,13 +49,13 @@ class ReceiptEditViewModel(
             )
         }
 
-        val savedShop = savedStateHandle["edit_shop_$receiptId"] ?: receipt.shopName
-        val savedAddress = savedStateHandle["edit_addr_$receiptId"] ?: receipt.shopAddress
-        val savedCategory = savedStateHandle["edit_cat_$receiptId"] ?: receipt.category
-        val savedDate = savedStateHandle["edit_date_$receiptId"] ?: receipt.dateText
-        val savedDirty = savedStateHandle["edit_dirty_$receiptId"] ?: false
-        val photoKey = "edit_photo_$receiptId"
+        val savedShop = savedStateHandle["${KEY_SHOP_PREFIX}$receiptId"] ?: receipt.shopName
+        val savedAddress = savedStateHandle["${KEY_ADDRESS_PREFIX}$receiptId"] ?: receipt.shopAddress
+        val savedCategory = savedStateHandle["${KEY_CATEGORY_PREFIX}$receiptId"] ?: receipt.category
+        val savedDate = savedStateHandle["${KEY_DATE_PREFIX}$receiptId"] ?: receipt.dateText
+        val photoKey = "${KEY_PHOTO_PREFIX}$receiptId"
         val savedPhoto = if (savedStateHandle.contains(photoKey)) savedStateHandle.get<String>(photoKey) else receipt.photoUri
+        val savedDirty = savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] ?: false
 
         _uiState.value = ReceiptEditUiState(
             receiptFound = true,
@@ -92,25 +70,25 @@ class ReceiptEditViewModel(
     }
 
     private fun saveItemsToHandle(receiptId: String, items: List<EditableReceiptItem>) {
-        savedStateHandle["edit_items_json_$receiptId"] = Json.encodeToString(items)
-        savedStateHandle["edit_dirty_$receiptId"] = true
+        savedStateHandle["${KEY_ITEMS_PREFIX}$receiptId"] = Json.encodeToString(items)
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
     }
 
     fun onShopNameChange(receiptId: String, value: String) {
-        savedStateHandle["edit_shop_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
-        _uiState.update { it.copy(shopName = value, hasUnsavedChanges = true, errorText = null) }
+        savedStateHandle["${KEY_SHOP_PREFIX}$receiptId"] = value
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
+        _uiState.update { it.copy(shopName = value, hasUnsavedChanges = true, errorRes = null) }
     }
 
     fun onAddressChange(receiptId: String, value: String) {
-        savedStateHandle["edit_addr_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
+        savedStateHandle["${KEY_ADDRESS_PREFIX}$receiptId"] = value
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
         _uiState.update { it.copy(shopAddress = value, hasUnsavedChanges = true) }
     }
 
     fun onCategoryChange(receiptId: String, value: String) {
-        savedStateHandle["edit_cat_$receiptId"] = value
-        savedStateHandle["edit_dirty_$receiptId"] = true
+        savedStateHandle["${KEY_CATEGORY_PREFIX}$receiptId"] = value
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
         _uiState.update { it.copy(category = value, hasUnsavedChanges = true) }
     }
 
@@ -128,7 +106,7 @@ class ReceiptEditViewModel(
                 } else item
             }
             saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true, errorText = null)
+            current.copy(items = updatedItems, hasUnsavedChanges = true, errorRes = null)
         }
     }
 
@@ -157,22 +135,24 @@ class ReceiptEditViewModel(
 
     fun onPhotoChange(receiptId: String, photoUri: String?) {
         if (_uiState.value.photoUri == photoUri) return
-        savedStateHandle["edit_photo_$receiptId"] = photoUri
-        savedStateHandle["edit_dirty_$receiptId"] = true
-        _uiState.update { it.copy(photoUri = photoUri, hasUnsavedChanges = true, errorText = null) }
+        savedStateHandle["${KEY_PHOTO_PREFIX}$receiptId"] = photoUri
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
+        _uiState.update { it.copy(photoUri = photoUri, hasUnsavedChanges = true, errorRes = null) }
     }
 
     fun discardDraft(receiptId: String) {
-        for (field in listOf("shop", "addr", "cat", "date", "items_json", "photo", "dirty")) {
-            savedStateHandle.remove<Any>("edit_${field}_$receiptId")
-        }
+        val prefixes = listOf(
+            KEY_SHOP_PREFIX, KEY_ADDRESS_PREFIX, KEY_CATEGORY_PREFIX, KEY_DATE_PREFIX,
+            KEY_ITEMS_PREFIX, KEY_PHOTO_PREFIX, KEY_DIRTY_PREFIX
+        )
+        prefixes.forEach { savedStateHandle.remove<Any>("$it$receiptId") }
         initializedId = null
     }
 
-    fun saveReceipt(receiptId: String, photoSaveError: String, onSaved: () -> Unit) {
+    fun saveReceipt(receiptId: String, onSaved: () -> Unit) {
         val current = _uiState.value
         if (current.shopName.isBlank()) {
-            _uiState.update { it.copy(errorText = "Укажите название магазина") }
+            _uiState.update { it.copy(errorRes = R.string.receipt_shop_required) }
             return
         }
 
@@ -191,7 +171,7 @@ class ReceiptEditViewModel(
 
         if (validItems.size != current.items.size || validItems.isEmpty()) {
             _uiState.update {
-                it.copy(errorText = "Проверьте все позиции: укажите название, количество > 0 и цену > 0 ₽")
+                it.copy(errorRes = R.string.receipt_items_invalid)
             }
             return
         }
@@ -206,7 +186,7 @@ class ReceiptEditViewModel(
             photoUri = current.photoUri
         )
         if (!saved) {
-            _uiState.update { it.copy(errorText = photoSaveError) }
+            _uiState.update { it.copy(errorRes = R.string.receipt_photo_save_error) }
             return
         }
         discardDraft(receiptId)

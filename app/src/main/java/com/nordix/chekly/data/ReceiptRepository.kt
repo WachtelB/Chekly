@@ -1,50 +1,22 @@
 package com.nordix.chekly.data
 
 import android.content.Context
-import androidx.compose.runtime.Immutable
 import com.nordix.chekly.addreceipt.ReceiptStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.Serializable
+import kotlinx.coroutines.withContext
+import java.text.ParsePosition
+import kotlin.time.Duration.Companion.milliseconds
 
-@Immutable
-@Serializable
-data class SelectedPeriod(
-    val monthIndex: Int = 9,
-    val year: Int = 2026
-)
+private val demoReceiptSearchDelay = 350.milliseconds
+private val demoFilterErrorQueries = setOf("error", "ошибка")
 
-@Immutable
-@Serializable
-data class ReceiptItem(
-    val id: String,
-    val name: String,
-    val quantity: Int,
-    val priceRub: Long
-) {
-    val totalRub: Long get() = quantity * priceRub
-}
-
-@Immutable
-@Serializable
-data class Receipt(
-    val id: String,
-    val shopName: String,
-    val shopAddress: String,
-    val category: String,
-    val dateText: String,
-    val monthIndex: Int = 9,
-    val year: Int = 2026,
-    val items: List<ReceiptItem> = emptyList(),
-    val photoUri: String? = null
-) {
-    val amountRub: Long
-        get() = items.sumOf { it.totalRub }
-}
-
-object ReceiptRepository {
+object ReceiptRepository : ReceiptsDataSource {
     private var receiptStore: ReceiptStore? = null
 
     private val _receipts = MutableStateFlow(sampleReceipts)
@@ -79,6 +51,56 @@ object ReceiptRepository {
         return _receipts.value.find { it.id == id }
     }
 
+    override suspend fun searchReceipts(
+        period: SelectedPeriod,
+        query: String,
+        category: String?,
+        sortOrder: ReceiptSortOrder
+    ): ReceiptSearchResponse = withContext(Dispatchers.Default) {
+        delay(demoReceiptSearchDelay)
+
+        val normalizedQuery = query.normalizeForSearch()
+        if (normalizedQuery in demoFilterErrorQueries) {
+            throw ReceiptSearchException(ReceiptSearchException.Reason.FILTER)
+        }
+        if (period == SelectedPeriod.demoFailure) {
+            throw ReceiptSearchException(ReceiptSearchException.Reason.PERIOD)
+        }
+
+        var hasAnyInPeriod = false
+        var totalSpentRub = 0L
+        val matchingReceipts = mutableListOf<Receipt>()
+        for (receipt in receipts.value) {
+            ensureActive()
+            if (receipt.monthIndex != period.monthIndex || receipt.year != period.year) continue
+            hasAnyInPeriod = true
+            if (category != null && receipt.category != category) continue
+            totalSpentRub += receipt.amountRub
+
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                    receipt.shopName.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.category.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.shopAddress.normalizeForSearch().contains(normalizedQuery) ||
+                    receipt.items.any { item ->
+                        ensureActive()
+                        item.name.normalizeForSearch().contains(normalizedQuery)
+                    }
+            if (matchesQuery) matchingReceipts.add(receipt)
+        }
+
+        val sorted = when (sortOrder) {
+            ReceiptSortOrder.BY_DATE_DESC -> {
+                val dateFormat = receiptDateFormat()
+                matchingReceipts.sortedByDescending { receipt ->
+                    dateFormat.parse(receipt.dateText, ParsePosition(0))?.time ?: Long.MIN_VALUE
+                }
+            }
+            ReceiptSortOrder.BY_AMOUNT_DESC -> matchingReceipts.sortedByDescending { it.amountRub }
+            ReceiptSortOrder.BY_AMOUNT_ASC -> matchingReceipts.sortedBy { it.amountRub }
+        }
+        ReceiptSearchResponse(sorted, hasAnyInPeriod, totalSpentRub)
+    }
+
     fun updateReceipt(
         id: String,
         shopName: String,
@@ -102,73 +124,3 @@ object ReceiptRepository {
         return true
     }
 }
-
-val sampleReceipts = listOf(
-    Receipt(
-        id = "1",
-        shopName = "Пятёрочка",
-        shopAddress = "Москва, Каширское ш., 31",
-        category = "Продукты",
-        dateText = "25 окт. 2026, 18:40",
-        monthIndex = 9,
-        year = 2026,
-        items = listOf(
-            ReceiptItem("1_1", "Молоко домик в деревне 3.2%", 2, 95),
-            ReceiptItem("1_2", "Филе куриное охлажденное", 1, 420),
-            ReceiptItem("1_3", "Сыр Российский 200г", 1, 240),
-            ReceiptItem("1_4", "Кофе зерновой 1кг", 1, 1370)
-        )
-    ),
-    Receipt(
-        id = "2",
-        shopName = "Яндекс Заправки",
-        shopAddress = "Москва, Варшавское ш., 141",
-        category = "Транспорт",
-        dateText = "24 окт. 2026, 09:15",
-        monthIndex = 9,
-        year = 2026,
-        items = listOf(
-            ReceiptItem("2_1", "АИ-95 (35 л)", 35, 60)
-        )
-    ),
-    Receipt(
-        id = "3",
-        shopName = "Вкусно и точка",
-        shopAddress = "Москва, м. Каширская",
-        category = "Кафе",
-        dateText = "24 окт. 2026, 13:20",
-        monthIndex = 9,
-        year = 2026,
-        items = listOf(
-            ReceiptItem("3_1", "Биг Спешиал Комбо", 1, 465),
-            ReceiptItem("3_2", "Наггетсы 9 шт.", 1, 165),
-            ReceiptItem("3_3", "Капучино большой", 1, 170)
-        )
-    ),
-    Receipt(
-        id = "4",
-        shopName = "Киномакс",
-        shopAddress = "ТРЦ Москворечье",
-        category = "Развлечения",
-        dateText = "22 окт. 2026, 20:00",
-        monthIndex = 9,
-        year = 2026,
-        items = listOf(
-            ReceiptItem("4_1", "Билет в кино VIP", 2, 650),
-            ReceiptItem("4_2", "Попкорн карамельный большой", 1, 500)
-        )
-    ),
-    Receipt(
-        id = "5",
-        shopName = "Перекрёсток",
-        shopAddress = "Москва, пр-т Андропова, 22",
-        category = "Продукты",
-        dateText = "15 нояб. 2026, 19:10",
-        monthIndex = 10,
-        year = 2026,
-        items = listOf(
-            ReceiptItem("5_1", "Форель слабосолёная 200г", 1, 590),
-            ReceiptItem("5_2", "Авокадо Хасс", 2, 180)
-        )
-    )
-)
