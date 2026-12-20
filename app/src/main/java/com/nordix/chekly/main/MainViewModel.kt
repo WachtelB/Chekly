@@ -4,28 +4,31 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.CheklyApplication
-import com.nordix.chekly.data.MONTHS_PER_YEAR
-import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.ReceiptsDataSource
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.loadMonthReceipts
+import com.nordix.chekly.data.model.MONTHS_PER_YEAR
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.sortedForHistory
+import com.nordix.chekly.data.repository.PeriodRepository
+import com.nordix.chekly.data.repository.ReceiptRepository
+import com.nordix.chekly.data.repository.observeRefreshedPeriods
 import com.nordix.chekly.main.components.allMonths
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 private const val KEY_TAB = "saved_tab_name"
 private const val KEY_MONTH_INDEX = "saved_month_index"
@@ -33,14 +36,15 @@ private const val KEY_YEAR = "saved_year"
 
 class MainViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receipts: ReceiptsDataSource,
+    private val receipts: ReceiptRepository,
+    private val periods: PeriodRepository,
     private val onTokenChanged: (String) -> Unit
 ) : ViewModel() {
 
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
         ?.let { runCatching { AppTab.valueOf(it) }.getOrNull() }
         ?: AppTab.HOME
-    private val defaultPeriod = SelectedPeriod()
+    private val defaultPeriod = periods.selectedPeriod.value
     private val initialMonth = savedStateHandle.get<Int>(KEY_MONTH_INDEX) ?: defaultPeriod.monthIndex
     private val initialYear = savedStateHandle.get<Int>(KEY_YEAR) ?: defaultPeriod.year
     private val reload = MutableStateFlow(0)
@@ -55,13 +59,18 @@ class MainViewModel(
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
-        ReceiptRepository.setPeriod(initialMonth, initialYear)
+        periods.setPeriod(initialMonth, initialYear)
         viewModelScope.launch {
             val tab = uiState.map { it.currentTab }.distinctUntilChanged()
-            combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts, tab, reload) { period, _, tab, _ ->
-                period.takeIf { tab == AppTab.HOME }
-            }.collectLatest { period ->
-                if (period != null) loadReceipts(period)
+            var appliedReload = reload.value
+            combine(periods.selectedPeriod, tab, reload) { period, selectedTab, request ->
+                (period to request).takeIf { selectedTab == AppTab.HOME }
+            }.collectLatest { selection ->
+                if (selection == null) return@collectLatest
+                val (period, request) = selection
+                val forceRefresh = appliedReload != request
+                appliedReload = request
+                loadReceipts(period, forceRefresh)
             }
         }
     }
@@ -139,7 +148,7 @@ class MainViewModel(
     ) {
         savedStateHandle[KEY_MONTH_INDEX] = monthIndex
         savedStateHandle[KEY_YEAR] = year
-        ReceiptRepository.setPeriod(monthIndex, year)
+        periods.setPeriod(monthIndex, year)
 
         _uiState.update { current ->
             current.copy(
@@ -154,22 +163,29 @@ class MainViewModel(
         }
     }
 
-    private suspend fun loadReceipts(period: SelectedPeriod) {
+    private suspend fun loadReceipts(period: SelectedPeriod, forceRefresh: Boolean) {
         _uiState.update { it.copy(result = MainResult.Loading) }
-        val result = try {
-            val month = receipts.loadMonthReceipts(period)
-            if (month.isEmpty()) MainResult.Empty else MainResult.Content(month, calculateCategoryExpenses(month))
-        } catch (error: IOException) {
-            MainResult.Error((error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable)
-        }
-        _uiState.update { it.copy(result = result) }
+        receipts.observeRefreshedPeriods(listOf(period), forceRefresh).map { month ->
+            when {
+                month == null -> MainResult.Loading
+                month.isEmpty() -> MainResult.Empty
+                else -> MainResult.Content(
+                    month.sortedForHistory(ReceiptSortOrder.BY_DATE_DESC),
+                    calculateCategoryExpenses(month)
+                )
+            }
+        }.catch { error ->
+            if (error !is IOException) throw error
+            val failure = (error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+            emit(MainResult.Error(failure))
+        }.collect { result -> _uiState.update { it.copy(result = result) } }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                MainViewModel(createSavedStateHandle(), application.receipts, application::updateHistoryToken)
+                MainViewModel(createSavedStateHandle(), application.receipts, application.periods, application::updateHistoryToken)
             }
         }
     }

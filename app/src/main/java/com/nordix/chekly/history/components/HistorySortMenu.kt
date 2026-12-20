@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptSortOrder
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable

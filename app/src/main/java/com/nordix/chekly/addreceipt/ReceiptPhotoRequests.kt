@@ -3,6 +3,7 @@ package com.nordix.chekly.addreceipt
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -59,7 +60,11 @@ internal class ReceiptPhotoRequests(private val activity: ComponentActivity) {
                         }
                         ReceiptPhotoStep.OpenPicker -> {
                             viewModel.onPhotoRequestLaunched()
-                            openPicker.launch(arrayOf("image/*"))
+                            try {
+                                openPicker.launch(arrayOf("image/*"))
+                            } catch (_: ActivityNotFoundException) {
+                                viewModel.onPhotoPicked(null)
+                            }
                         }
                         else -> Unit
                     }

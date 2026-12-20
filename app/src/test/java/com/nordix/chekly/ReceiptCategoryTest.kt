@@ -2,11 +2,11 @@ package com.nordix.chekly
 
 import com.nordix.chekly.budget.BudgetRange
 import com.nordix.chekly.budget.budgetOverview
-import com.nordix.chekly.data.MONTHS_PER_YEAR
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.ReceiptCategory
-import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.MONTHS_PER_YEAR
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.main.calculateCategoryExpenses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

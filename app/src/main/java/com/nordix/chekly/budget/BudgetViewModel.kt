@@ -4,81 +4,89 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.R
-import com.nordix.chekly.data.BudgetLimitsRepository
-import com.nordix.chekly.data.MONTHS_PER_YEAR
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.ReceiptsDataSource
-import com.nordix.chekly.data.loadMonthReceipts
-import com.nordix.chekly.data.ReceiptCategory
-import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.model.MONTHS_PER_YEAR
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.repository.BudgetLimitsRepository
+import com.nordix.chekly.data.repository.PeriodRepository
+import com.nordix.chekly.data.repository.ReceiptRepository
+import com.nordix.chekly.data.repository.observeRefreshedPeriods
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 private const val KEY_RANGE = "budget_range"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class BudgetViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receipts: ReceiptsDataSource,
+    private val receipts: ReceiptRepository,
+    private val periods: PeriodRepository,
+    private val budgetLimits: BudgetLimitsRepository,
     private val onTokenChanged: (String) -> Unit
 ) : ViewModel() {
     private val range = savedStateHandle.getStateFlow(KEY_RANGE, BudgetRange.MONTH)
     private val selectedWeek = MutableStateFlow<Pair<SelectedPeriod, Int>?>(null)
     private val reload = MutableStateFlow(0)
+    private var appliedReload = 0
     private val editor = MutableStateFlow<BudgetLimitEditor?>(null)
 
-    private val periodAndLimits = ReceiptRepository.selectedPeriod.flatMapLatest { period ->
-        BudgetLimitsRepository.observeYearLimits(period.year).map { limits -> period to limits }
+    private val periodAndLimits = periods.selectedPeriod.flatMapLatest { period ->
+        budgetLimits.observeYearLimits(period.year).map { limits -> period to limits }
     }
-    private val purchases = combine(ReceiptRepository.selectedPeriod, range, ReceiptRepository.receipts, reload) {
-        period, selectedRange, _, _ -> period to selectedRange
-    }.flatMapLatest { (period, selectedRange) ->
-        flow {
-            emit(Purchases(period, selectedRange))
-            val loaded = if (selectedRange == BudgetRange.YEAR) {
-                (0 until MONTHS_PER_YEAR).flatMap { month -> receipts.loadMonthReceipts(SelectedPeriod(month, period.year)) }
-            } else {
-                receipts.loadMonthReceipts(period)
-            }
-            emit(Purchases(period, selectedRange, receipts = loaded))
+    private val yearly = range.map { it == BudgetRange.YEAR }.distinctUntilChanged()
+    private val purchases = combine(periods.selectedPeriod, yearly, reload) {
+        period, loadYear, request -> Triple(period, loadYear, request)
+    }.flatMapLatest { (period, loadYear, request) ->
+        val forceRefresh = appliedReload != request
+        appliedReload = request
+        val selectedPeriods = if (loadYear) {
+            List(MONTHS_PER_YEAR) { month -> SelectedPeriod(month, period.year) }
+        } else {
+            listOf(period)
+        }
+        receipts.observeRefreshedPeriods(selectedPeriods, forceRefresh).map { loaded ->
+            Purchases(period, loadYear, receipts = loaded)
         }.catch { failure ->
             if (failure !is IOException) throw failure
             val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
-            emit(Purchases(period, selectedRange, error = error))
+            emit(Purchases(period, loadYear, error = error))
         }
     }
 
-    private val overview = combine(periodAndLimits, purchases, selectedWeek) { (period, limits), result, week ->
+    private val overview = combine(periodAndLimits, purchases, range, selectedWeek) { (period, limits), result, selectedRange, week ->
         val weekIndex = week?.takeIf { it.first == period }?.second
         when {
-            result.period != period -> BudgetUiState(period = period, range = result.range, isLoading = true)
-            result.receipts != null -> budgetOverview(period, result.range, result.receipts, limits, weekIndex)
-            else -> BudgetUiState(period = period, range = result.range, isLoading = result.error == null, loadError = result.error)
+            result.period != period || result.loadYear != (selectedRange == BudgetRange.YEAR) ->
+                BudgetUiState(period = period, range = selectedRange, isLoading = true)
+            result.receipts != null -> budgetOverview(period, selectedRange, result.receipts, limits, weekIndex)
+            else -> BudgetUiState(period = period, range = selectedRange, isLoading = result.error == null, loadError = result.error)
         }
     }
     val uiState = combine(overview, editor) { budget, draft -> budget.copy(editor = draft) }
         .stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(),
-            BudgetUiState(period = ReceiptRepository.selectedPeriod.value, range = range.value, isLoading = true)
+            SharingStarted.WhileSubscribed(5.seconds),
+            BudgetUiState(period = periods.selectedPeriod.value, range = range.value, isLoading = true)
         )
 
     fun retry() {
@@ -96,7 +104,14 @@ internal class BudgetViewModel(
             BudgetAction.AddLimit -> openEditor()
             is BudgetAction.EditLimit -> openEditor(action.category)
             is BudgetAction.SelectCategory -> edit { draft ->
-                draft.copy(category = action.category, amount = amountFor(action.category), errorRes = null)
+                if (draft.canSelectCategory && draft.period == uiState.value.period) {
+                    draft.copy(
+                        category = action.category,
+                        amount = amountFor(action.category),
+                        canRemove = action.category in uiState.value.limits.byCategory,
+                        errorRes = null
+                    )
+                } else draft
             }
             is BudgetAction.ChangeAmount -> edit { it.copy(amount = action.amount, errorRes = null) }
             BudgetAction.SaveLimit -> saveLimit()
@@ -115,7 +130,7 @@ internal class BudgetViewModel(
             category = selected,
             amount = amountFor(selected),
             canSelectCategory = category == null,
-            canRemove = category != null && category in state.limits.byCategory
+            canRemove = selected in state.limits.byCategory
         )
     }
 
@@ -138,7 +153,7 @@ internal class BudgetViewModel(
         editor.value = draft.copy(isSaving = true, errorRes = null)
         viewModelScope.launch {
             try {
-                BudgetLimitsRepository.saveLimit(draft.period, draft.category, if (remove) null else amount)
+                budgetLimits.saveLimit(draft.period, draft.category, if (remove) null else amount)
                 editor.value = null
             } catch (_: IOException) {
                 editor.value = draft.copy(errorRes = R.string.budget_save_error)
@@ -147,7 +162,7 @@ internal class BudgetViewModel(
     }
     private data class Purchases(
         val period: SelectedPeriod,
-        val range: BudgetRange,
+        val loadYear: Boolean,
         val receipts: List<Receipt>? = null,
         val error: ReceiptRequestError? = null
     )
@@ -156,7 +171,10 @@ internal class BudgetViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                BudgetViewModel(createSavedStateHandle(), application.receipts, application::updateHistoryToken)
+                BudgetViewModel(
+                    createSavedStateHandle(), application.receipts, application.periods,
+                    application.budgetLimits, application::updateHistoryToken
+                )
             }
         }
     }

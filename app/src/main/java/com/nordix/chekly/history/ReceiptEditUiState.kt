@@ -1,8 +1,8 @@
 package com.nordix.chekly.history
 
 import androidx.compose.runtime.Immutable
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
 
 @Immutable
 internal sealed interface ReceiptEditUiState {

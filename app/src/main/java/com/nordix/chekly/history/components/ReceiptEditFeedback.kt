@@ -20,8 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.ReceiptEditViewModel
 import com.nordix.chekly.history.ReceiptSaveState
 import com.nordix.chekly.ui.theme.CheklyDimens
@@ -36,7 +37,10 @@ internal fun ReceiptEditFeedback(state: ReceiptSaveState, viewModel: ReceiptEdit
             stringResource(R.string.receipt_photo_edit_error),
             color = MaterialTheme.colorScheme.error
         )
-        is ReceiptSaveState.InvalidInput -> Text(state.message, color = MaterialTheme.colorScheme.error)
+        is ReceiptSaveState.InvalidInput -> Text(
+            text = stringResource(state.messageRes, MAX_RECEIPT_AMOUNT_RUB),
+            color = MaterialTheme.colorScheme.error
+        )
         is ReceiptSaveState.Failed -> {
             Text(stringResource(state.error.editMessageResource()), color = MaterialTheme.colorScheme.error)
             if (state.error == ReceiptRequestError.Unauthorized) {

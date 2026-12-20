@@ -1,13 +1,14 @@
 package com.nordix.chekly.network
 
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptItem
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
-import com.nordix.chekly.data.network.dto.CreateReceiptDto
-import com.nordix.chekly.data.network.ReceiptApi
-import com.nordix.chekly.data.network.dto.UpdateReceiptDto
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptItem
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
 import com.nordix.chekly.data.network.createHistoryHttpClient
+import com.nordix.chekly.data.network.dto.CreateReceiptDto
+import com.nordix.chekly.data.network.dto.UpdateReceiptDto
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -15,7 +16,6 @@ import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
-import java.util.concurrent.TimeUnit
 
 class ReceiptDetailsRepositoryTest {
     @Test
@@ -24,9 +24,8 @@ class ReceiptDetailsRepositoryTest {
             server.start()
             server.enqueue(MockResponse.Builder().code(503).build())
             server.enqueue(receiptResponse("Магазин", 1))
-            val updates = mutableListOf<Receipt>()
             createHistoryHttpClient(server.url("/api/").toString(), tokenProvider = { "test-token" }).use { client ->
-                val repository = ReceiptApi(client, onReceiptSaved = updates::add)
+                val repository = KtorReceiptRemoteDataSource({ client })
                 val receipt = Receipt(
                     id = "demo/1",
                     shopName = "Магазин",
@@ -53,7 +52,6 @@ class ReceiptDetailsRepositoryTest {
                 assertEquals(receipt.purchasedAt, dto.purchasedAt)
                 assertFalse(body.contains("photo"))
                 assertEquals(95L, saved.amountRub)
-                assertEquals(listOf(saved), updates)
             }
         }
     }
@@ -64,9 +62,8 @@ class ReceiptDetailsRepositoryTest {
             server.start()
             server.enqueue(receiptResponse("Пятёрочка", 1))
             server.enqueue(receiptResponse("Другой магазин", 2))
-            val updates = mutableListOf<Receipt>()
             createHistoryHttpClient(server.url("/api/").toString(), tokenProvider = { "test-token" }).use { client ->
-                val repository = ReceiptApi(client, onReceiptSaved = { updates.add(it) })
+                val repository = KtorReceiptRemoteDataSource({ client })
                 val original = repository.loadReceipt("demo/1")
                 val saved = repository.saveReceipt(original.copy(shopName = "Другой магазин"))
 
@@ -83,7 +80,6 @@ class ReceiptDetailsRepositoryTest {
                 assertEquals(1L, body.version)
                 assertEquals("Другой магазин", body.shopName)
                 assertEquals(2L, saved.version)
-                assertEquals(listOf(saved), updates)
             }
         }
     }
@@ -95,7 +91,7 @@ class ReceiptDetailsRepositoryTest {
             server.enqueue(MockResponse.Builder().code(404).build())
             server.enqueue(MockResponse.Builder().code(409).body("""{"code":"VERSION_CONFLICT"}""").build())
             createHistoryHttpClient(server.url("/api/").toString()).use { client ->
-                val repository = ReceiptApi(client, onReceiptSaved = { error("Write was rejected") })
+                val repository = KtorReceiptRemoteDataSource({ client })
                 assertEquals(ReceiptRequestError.NotFound, failure { repository.loadReceipt("missing") })
                 val receipt = Receipt("1", "Магазин", "Москва", "Продукты", "25 окт. 2026")
                 assertEquals(ReceiptRequestError.Conflict, failure { repository.saveReceipt(receipt) })
@@ -111,7 +107,7 @@ class ReceiptDetailsRepositoryTest {
             server.enqueue(MockResponse.Builder().code(503).build())
             server.enqueue(receiptResponse("Магазин", 2))
             createHistoryHttpClient(server.url("/api/").toString()).use { client ->
-                val repository = ReceiptApi(client, onReceiptSaved = { error("Write was rejected") })
+                val repository = KtorReceiptRemoteDataSource({ client })
                 val receipt = Receipt("demo/1", "Магазин", "Москва", "Продукты", "25 окт. 2026")
 
                 assertEquals(ReceiptRequestError.Unavailable, failure { repository.saveReceipt(receipt) })

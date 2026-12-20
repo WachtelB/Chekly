@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Card
@@ -26,8 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.main.colorForCategory
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
@@ -85,7 +85,7 @@ internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Lo
                     ReceiptCategory.TRANSPORT -> Icons.Default.DirectionsCar
                     ReceiptCategory.CAFES -> Icons.Default.Restaurant
                     ReceiptCategory.ENTERTAINMENT -> Icons.Default.ConfirmationNumber
-                    ReceiptCategory.OTHER -> Icons.Default.ReceiptLong
+                    ReceiptCategory.OTHER -> Icons.AutoMirrored.Filled.ReceiptLong
                 }
                 Icon(icon, contentDescription = null)
             }

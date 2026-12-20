@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 

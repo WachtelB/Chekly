@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.main.AppTab
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.MainResult

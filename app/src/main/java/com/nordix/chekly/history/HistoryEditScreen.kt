@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.components.ReceiptEditFeedback
 import com.nordix.chekly.history.components.ReceiptEditPhotoSection
 import com.nordix.chekly.history.components.ReceiptLoadErrorView
@@ -90,17 +91,17 @@ fun ReceiptEditScreenContainer(
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Выйти без сохранения?") },
-            text = { Text("Введённые изменения чека будут потеряны.") },
+            title = { Text(stringResource(R.string.receipt_discard_title)) },
+            text = { Text(stringResource(R.string.receipt_discard_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     viewModel.discardDraft()
                     onBack()
-                }) { Text("Выйти") }
+                }) { Text(stringResource(R.string.receipt_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) { Text("Остаться") }
+                TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.receipt_keep_editing)) }
             }
         )
     }
@@ -108,12 +109,13 @@ fun ReceiptEditScreenContainer(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(CheklyDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
     ) {
         Text(
-            text = "Редактирование чека",
+            text = stringResource(R.string.receipt_edit_title),
             style = MaterialTheme.typography.headlineSmall
         )
 
@@ -123,7 +125,7 @@ fun ReceiptEditScreenContainer(
             value = draft.shopName,
             onValueChange = viewModel::onShopNameChange,
             enabled = !busy,
-            label = { Text("Магазин") },
+            label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -132,7 +134,7 @@ fun ReceiptEditScreenContainer(
             value = draft.shopAddress,
             onValueChange = viewModel::onAddressChange,
             enabled = !busy,
-            label = { Text("Адрес магазина") },
+            label = { Text(stringResource(R.string.receipt_shop_address)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -141,7 +143,7 @@ fun ReceiptEditScreenContainer(
             value = draft.category,
             onValueChange = viewModel::onCategoryChange,
             enabled = !busy,
-            label = { Text("Категория (Продукты, Кафе, Транспорт, Развлечения)") },
+            label = { Text(stringResource(R.string.receipt_category)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -149,7 +151,7 @@ fun ReceiptEditScreenContainer(
         HorizontalDivider()
 
         Text(
-            text = "Позиции в чеке (${draft.items.size}):",
+            text = stringResource(R.string.receipt_items_count, draft.items.size),
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -169,7 +171,7 @@ fun ReceiptEditScreenContainer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Позиция #${index + 1}",
+                            text = stringResource(R.string.receipt_item_number, index + 1),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -177,7 +179,7 @@ fun ReceiptEditScreenContainer(
                             IconButton(onClick = { viewModel.onRemoveItem(item.id) }, enabled = !busy) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Удалить позицию",
+                                    contentDescription = stringResource(R.string.receipt_item_remove),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -190,7 +192,7 @@ fun ReceiptEditScreenContainer(
                             viewModel.onItemChange(item.id, it, item.quantityText, item.priceText)
                         },
                         enabled = !busy,
-                        label = { Text("Название товара") },
+                        label = { Text(stringResource(R.string.receipt_item_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -205,7 +207,7 @@ fun ReceiptEditScreenContainer(
                                 viewModel.onItemChange(item.id, item.name, it, item.priceText)
                             },
                             enabled = !busy,
-                            label = { Text("Кол-во (шт.)") },
+                            label = { Text(stringResource(R.string.receipt_item_quantity_label)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -216,7 +218,7 @@ fun ReceiptEditScreenContainer(
                                 viewModel.onItemChange(item.id, item.name, item.quantityText, it)
                             },
                             enabled = !busy,
-                            label = { Text("Цена за 1 шт. (₽)") },
+                            label = { Text(stringResource(R.string.receipt_item_unit_price)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.3f),
                             singleLine = true
@@ -224,7 +226,7 @@ fun ReceiptEditScreenContainer(
                     }
 
                     Text(
-                        text = "Сумма: ${item.subtotalRub} ₽",
+                        text = stringResource(R.string.receipt_item_subtotal, item.subtotalRub),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -239,7 +241,7 @@ fun ReceiptEditScreenContainer(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(
-                text = "Добавить позицию",
+                text = stringResource(R.string.receipt_item_add),
                 modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
             )
         }
@@ -251,9 +253,9 @@ fun ReceiptEditScreenContainer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
+            Text(text = stringResource(R.string.receipt_total_label), style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "${draft.totalAmountRub} ₽",
+                text = stringResource(R.string.receipt_rubles, draft.totalAmountRub),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -272,7 +274,7 @@ fun ReceiptEditScreenContainer(
                 enabled = !busy,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Отмена")
+                Text(stringResource(R.string.button_cancel))
             }
             Button(
                 onClick = save,
@@ -280,7 +282,7 @@ fun ReceiptEditScreenContainer(
                     saveError != ReceiptRequestError.Unauthorized && saveError != ReceiptRequestError.NotFound,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(if (saveError == null) "Сохранить" else stringResource(R.string.button_retry))
+                Text(if (saveError == null) stringResource(R.string.button_save) else stringResource(R.string.button_retry))
             }
         }
 

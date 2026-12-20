@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nordix.chekly.R
+import com.nordix.chekly.history.ReceiptPhoto
 
 @Composable
 internal fun ReceiptPhotoPicker(
@@ -20,6 +21,8 @@ internal fun ReceiptPhotoPicker(
 ) {
     if (photoUri == null) {
         Text(stringResource(R.string.receipt_photo_hint), style = MaterialTheme.typography.bodyMedium)
+    } else {
+        ReceiptPhoto(photoUri)
     }
     OutlinedButton(
         onClick = onPickPhoto,
@@ -33,7 +36,7 @@ internal fun ReceiptPhotoPicker(
             Text(stringResource(R.string.receipt_photo_remove))
         }
     }
-    if (permissionDenied) {
+    if (permissionDenied && photoUri == null) {
         Text(
             text = stringResource(R.string.receipt_photo_permission_denied),
             style = MaterialTheme.typography.bodyMedium,

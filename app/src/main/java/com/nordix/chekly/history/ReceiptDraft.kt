@@ -1,8 +1,8 @@
 package com.nordix.chekly.history
 
 import androidx.compose.runtime.Immutable
+import com.nordix.chekly.data.model.Receipt
 import kotlinx.serialization.Serializable
-import com.nordix.chekly.data.Receipt
 
 @Immutable
 @Serializable

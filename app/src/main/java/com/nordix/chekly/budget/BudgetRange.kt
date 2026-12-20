@@ -2,7 +2,7 @@ package com.nordix.chekly.budget
 
 import androidx.annotation.StringRes
 import com.nordix.chekly.R
-import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.model.SelectedPeriod
 import java.util.Calendar
 
 internal enum class BudgetRange(@StringRes val nameRes: Int) {

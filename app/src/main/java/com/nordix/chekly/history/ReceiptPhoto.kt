@@ -81,27 +81,34 @@ private sealed interface PhotoPreview {
     data class Available(val bitmap: Bitmap) : PhotoPreview
 }
 
-private fun ContentResolver.readPhoto(uri: Uri, maxEdge: Int): Bitmap? = try {
-    if (Build.VERSION.SDK_INT >= 28) {
-        val source = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-            ImageDecoder.createSource(File(checkNotNull(uri.path)))
+private fun ContentResolver.readPhoto(uri: Uri, maxEdge: Int): Bitmap? {
+    val file = if (uri.scheme == ContentResolver.SCHEME_FILE) {
+        val path = uri.path?.takeIf { it.isNotBlank() } ?: return null
+        File(path)
+    } else null
+
+    return try {
+        if (Build.VERSION.SDK_INT >= 28) {
+            val source = if (file != null) {
+                ImageDecoder.createSource(file)
+            } else {
+                ImageDecoder.createSource(this, uri)
+            }
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxEdge))
+            }
         } else {
-            ImageDecoder.createSource(this, uri)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            options.inJustDecodeBounds = false
+            options.inSampleSize = sampleSize(options.outWidth, options.outHeight, maxEdge)
+            openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         }
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxEdge))
-        }
-    } else {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        options.inJustDecodeBounds = false
-        options.inSampleSize = sampleSize(options.outWidth, options.outHeight, maxEdge)
-        openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
-} catch (_: IOException) {
-    null
-} catch (_: SecurityException) {
-    null
 }
 
 private fun sampleSize(width: Int, height: Int, maxEdge: Int): Int {

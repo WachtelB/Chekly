@@ -1,8 +1,8 @@
 package com.nordix.chekly.budget
 
 import androidx.annotation.StringRes
-import com.nordix.chekly.data.ReceiptCategory
-import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.data.model.SelectedPeriod
 
 internal const val MAX_MONTHLY_LIMIT_RUB = 1_000_000_000L
 

@@ -1,6 +1,6 @@
 package com.nordix.chekly.budget
 
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptCategory
 
 internal sealed interface BudgetAction {
     data class SelectRange(val range: BudgetRange) : BudgetAction

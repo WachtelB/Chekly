@@ -26,12 +26,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.ReceiptSyncStatus
 import com.nordix.chekly.history.components.BudgetLimitsCard
 import com.nordix.chekly.history.components.HistoryPageFooter
+import com.nordix.chekly.history.components.HistoryRefreshControls
 import com.nordix.chekly.history.components.HistorySortMenu
 import com.nordix.chekly.history.components.HistoryTokenDialog
+import com.nordix.chekly.history.components.SavedReceiptsBanner
 import com.nordix.chekly.history.components.messageResource
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.CheklySearchField
@@ -146,11 +149,38 @@ fun HistoryListScreen(
                 )
             }
 
+            item { HistoryRefreshControls(state, onRetry, itemPadding) }
+
+            state.savedReceipts?.let { saved ->
+                item {
+                    SavedReceiptsBanner(saved, state.retryBlocked, onRetry, { showTokenDialog = true }, itemPadding)
+                }
+            }
+
+            val syncNotice = when (state.syncStatus) {
+                ReceiptSyncStatus.Pending -> R.string.history_sync_pending
+                ReceiptSyncStatus.Conflict -> R.string.history_sync_conflict
+                ReceiptSyncStatus.Synced -> null
+            }
+            if (syncNotice != null) {
+                item { Text(stringResource(syncNotice), modifier = itemPadding) }
+            }
+
             when (val result = state.result) {
-                HistoryListResult.Loading -> item { LoadingStateView() }
+                HistoryListResult.Loading -> item { LoadingStateView(Modifier.fillParentMaxHeight(0.5f)) }
+                HistoryListResult.Offline -> item {
+                    ErrorStateView(
+                        modifier = Modifier.fillParentMaxHeight(0.5f),
+                        title = stringResource(R.string.history_offline_title),
+                        message = stringResource(R.string.history_offline_empty),
+                        buttonText = stringResource(R.string.button_retry),
+                        onRetryClick = onRetry
+                    )
+                }
                 is HistoryListResult.Error -> item {
                     val requiresToken = result.error == ReceiptRequestError.Unauthorized
                     ErrorStateView(
+                        modifier = Modifier.fillParentMaxHeight(0.5f),
                         message = stringResource(result.error.messageResource()),
                         buttonText = stringResource(if (requiresToken) R.string.history_sign_in_again else R.string.button_retry),
                         buttonEnabled = !state.retryBlocked,
@@ -169,15 +199,17 @@ fun HistoryListScreen(
                     EmptySearchView(result = result, onResetFilters = onResetFilters)
                 }
                 is HistoryListResult.Content -> {
-                    item {
-                        BudgetLimitsCard(
-                            totalSpentRub = result.totalSpentRub,
-                            limits = result.limits,
-                            limitsError = result.limitsError,
-                            selectedCategory = state.selectedCategory,
-                            onRetry = onRetry,
-                            modifier = itemPadding
-                        )
+                    if (state.savedReceipts == null) {
+                        item {
+                            BudgetLimitsCard(
+                                totalSpentRub = result.totalSpentRub,
+                                limits = result.limits,
+                                limitsLoadFailed = result.limitsLoadFailed,
+                                selectedCategory = state.selectedCategory,
+                                onRetry = onRetry,
+                                modifier = itemPadding
+                            )
+                        }
                     }
                     items(items = result.receipts, key = { it.id }) { receipt ->
                         ReceiptCard(

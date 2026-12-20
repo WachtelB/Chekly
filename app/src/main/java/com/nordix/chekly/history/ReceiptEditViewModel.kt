@@ -8,28 +8,29 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nordix.chekly.CheklyApplication
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptDetailsDataSource
-import com.nordix.chekly.data.ReceiptPhotos
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
+import com.nordix.chekly.R
+import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.repository.ReceiptPhotoRepository
+import com.nordix.chekly.data.repository.ReceiptRepository
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.io.IOException
-import java.util.UUID
 
 private const val KEY_DRAFT = "receipt_edit_draft"
 
 internal class ReceiptEditViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val receipts: ReceiptDetailsDataSource,
-    private val onTokenChanged: (String) -> Unit = {},
-    private val findPhoto: (String) -> String? = { null },
-    private val savePhoto: suspend (String, String?) -> Unit = { _, _ -> }
+    private val receipts: ReceiptRepository,
+    private val photos: ReceiptPhotoRepository,
+    private val onTokenChanged: (String) -> Unit = {}
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<ReceiptEditUiState>(ReceiptEditUiState.Loading)
     val uiState = _uiState.asStateFlow()
@@ -51,10 +52,11 @@ internal class ReceiptEditViewModel(
                 _uiState.value = ReceiptEditUiState.Ready(
                     receipt,
                     restoreDraft(receipt),
-                    savedPhotoUri = findPhoto(id)
+                    savedPhotoUri = photos.find(id)
                 )
-            } catch (failure: ReceiptRequestException) {
-                _uiState.value = ReceiptEditUiState.LoadError(failure.error)
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                _uiState.value = ReceiptEditUiState.LoadError(error)
             }
         }
     }
@@ -127,7 +129,7 @@ internal class ReceiptEditViewModel(
             }
 
             discardDraft()
-            _uiState.value = ReceiptEditUiState.Ready(saved, saved.toDraft(), savedPhotoUri = findPhoto(saved.id))
+            _uiState.value = ReceiptEditUiState.Ready(saved, saved.toDraft(), savedPhotoUri = photos.find(saved.id))
             onSaved()
         }
     }
@@ -135,13 +137,18 @@ internal class ReceiptEditViewModel(
     private fun editedReceipt(state: ReceiptEditUiState.Ready): Receipt? {
         val draft = state.draft
         if (draft.shopName.isBlank()) {
-            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Укажите название магазина"))
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_shop_required))
             return null
         }
 
         val items = draft.items.mapNotNull { it.toReceiptItem() }
         if (items.size != draft.items.size || items.isEmpty()) {
-            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Проверьте название, количество и цену каждой позиции"))
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_items_invalid))
+            return null
+        }
+
+        if (items.sumOf { it.totalRub } > MAX_RECEIPT_AMOUNT_RUB) {
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput(R.string.receipt_amount_invalid))
             return null
         }
 
@@ -157,8 +164,8 @@ internal class ReceiptEditViewModel(
     private suspend fun applyPhotoChange(id: String, change: ReceiptPhotoChange): Boolean = try {
         when (change) {
             ReceiptPhotoChange.Unchanged -> Unit
-            ReceiptPhotoChange.Remove -> savePhoto(id, null)
-            is ReceiptPhotoChange.Replace -> savePhoto(id, change.uri)
+            ReceiptPhotoChange.Remove -> photos.save(id, null)
+            is ReceiptPhotoChange.Replace -> photos.save(id, change.uri)
         }
         true
     } catch (_: IOException) {
@@ -175,8 +182,9 @@ internal class ReceiptEditViewModel(
             try {
                 val latest = receipts.loadReceipt(state.receipt.id)
                 _uiState.value = state.copy(save = ReceiptSaveState.ReviewLatest(latest))
-            } catch (failure: ReceiptRequestException) {
-                _uiState.value = state.copy(save = ReceiptSaveState.Conflict(failure.error))
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                _uiState.value = state.copy(save = ReceiptSaveState.Conflict(error))
             }
         }
     }
@@ -237,13 +245,11 @@ internal class ReceiptEditViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as CheklyApplication
-                val photos = ReceiptPhotos(application)
                 ReceiptEditViewModel(
                     createSavedStateHandle(),
                     application.receipts,
-                    application::updateHistoryToken,
-                    photos::find,
-                    photos::save
+                    application.receiptPhotos,
+                    application::updateHistoryToken
                 )
             }
         }

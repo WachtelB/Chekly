@@ -29,7 +29,8 @@ fun ErrorStateView(
     modifier: Modifier = Modifier,
     message: String = stringResource(R.string.state_error_subtitle),
     buttonText: String = stringResource(R.string.button_back_home),
-    buttonEnabled: Boolean = true
+    buttonEnabled: Boolean = true,
+    title: String = stringResource(R.string.state_error_title)
 ) {
     Box(
         modifier = modifier
@@ -48,7 +49,7 @@ fun ErrorStateView(
                 tint = MaterialTheme.colorScheme.error
             )
             Text(
-                text = stringResource(R.string.state_error_title),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,

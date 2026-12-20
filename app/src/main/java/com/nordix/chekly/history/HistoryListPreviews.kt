@@ -2,8 +2,8 @@ package com.nordix.chekly.history
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.sampleReceipts
+import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.ui.theme.CheklyTheme
 
 private val octoberReceipts = sampleReceipts.filter { it.monthIndex == 9 && it.year == 2026 }
@@ -12,7 +12,7 @@ private val previewContent = HistoryListResult.Content(
     receipts = octoberReceipts,
     totalSpentRub = octoberReceipts.sumOf { it.amountRub },
     limits = MonthlyBudgetLimits(totalLimitRub = 27_000L, byCategory = emptyMap()),
-    limitsError = null
+    limitsLoadFailed = false
 )
 
 @Preview(name = "History - Budget limits", showBackground = true)
@@ -28,7 +28,7 @@ private fun HistoryBudgetErrorPreview() {
         HistoryUiState(
             result = previewContent.copy(
                 limits = null,
-                limitsError = "Лимиты бюджета временно недоступны"
+                limitsLoadFailed = true
             )
         )
     )

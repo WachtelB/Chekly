@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
-import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
 

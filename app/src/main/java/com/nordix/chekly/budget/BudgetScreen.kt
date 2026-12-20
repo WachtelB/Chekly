@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -29,11 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.TopHeaderBar
 import com.nordix.chekly.main.components.allMonths
-import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
@@ -61,11 +62,11 @@ internal fun BudgetScreenContainer(
         val error = state.loadError
         when {
             error != null -> {
-                BudgetPeriodSelector(state, viewModel::onAction)
+                BudgetPeriodSelector(state, viewModel::onAction, Modifier.padding(CheklyDimens.ScreenPadding))
                 ReceiptLoadErrorView(error, viewModel::retry, viewModel::updateToken, onBack)
             }
             state.isLoading -> {
-                BudgetPeriodSelector(state, viewModel::onAction)
+                BudgetPeriodSelector(state, viewModel::onAction, Modifier.padding(CheklyDimens.ScreenPadding))
                 LoadingStateView()
             }
             else -> BudgetScreen(state, viewModel::onAction)
@@ -132,9 +133,10 @@ private fun BudgetScreen(
 @Composable
 private fun BudgetPeriodSelector(
     state: BudgetUiState,
-    onAction: (BudgetAction) -> Unit
+    onAction: (BudgetAction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.fillMaxWidth()) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             BudgetRange.entries.forEachIndexed { index, range ->
                 SegmentedButton(

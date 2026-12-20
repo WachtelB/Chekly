@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.ui.theme.CategoryColors
 
 @Immutable

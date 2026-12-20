@@ -1,9 +1,9 @@
 package com.nordix.chekly.data.network.mapper
 
-import com.nordix.chekly.data.MONTHS_PER_YEAR
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
-import com.nordix.chekly.data.ReceiptRequestException
+import com.nordix.chekly.data.model.MONTHS_PER_YEAR
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.ReceiptRequestException
 import com.nordix.chekly.data.network.dto.CreateReceiptDto
 import com.nordix.chekly.data.network.dto.ReceiptDto
 import com.nordix.chekly.data.network.dto.UpdateReceiptDto

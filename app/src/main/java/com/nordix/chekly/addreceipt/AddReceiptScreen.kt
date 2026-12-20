@@ -1,6 +1,8 @@
 package com.nordix.chekly.addreceipt
 
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +29,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
+import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.data.model.ReceiptRequestError
 import com.nordix.chekly.history.components.HistoryTokenDialog
 import com.nordix.chekly.history.components.messageResource
 import com.nordix.chekly.history.components.rememberReceiptRetryEnabled
@@ -39,14 +42,24 @@ internal fun AddReceiptScreenContainer(
     onPermission: () -> Unit,
     onSaved: (Receipt) -> Unit,
     onCancel: () -> Unit,
-    viewModel: AddReceiptViewModel = viewModel(factory = AddReceiptViewModel.Factory)
+    viewModel: AddReceiptViewModel = viewModel(
+        viewModelStoreOwner = checkNotNull(LocalActivity.current as? ComponentActivity),
+        factory = AddReceiptViewModel.Factory
+    )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cancel = {
-        viewModel.reset()
-        onCancel()
+        val current = viewModel.uiState.value
+        if (!current.isSaving) {
+            if (current.createdReceipt != null) {
+                viewModel.finishWithoutPhoto()
+            } else {
+                viewModel.reset()
+                onCancel()
+            }
+        }
     }
-    BackHandler(enabled = !state.isSaving, onBack = cancel)
+    BackHandler(onBack = cancel)
     LaunchedEffect(state.savedReceipt) {
         state.savedReceipt?.let { receipt ->
             viewModel.reset()
@@ -97,7 +110,7 @@ private fun AddReceiptScreen(
             label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !state.isSaving && state.createdReceipt == null
         )
         OutlinedTextField(
             value = state.category,
@@ -105,7 +118,7 @@ private fun AddReceiptScreen(
             label = { Text(stringResource(R.string.receipt_category)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !state.isSaving && state.createdReceipt == null
         )
         OutlinedTextField(
             value = state.amount,
@@ -113,8 +126,12 @@ private fun AddReceiptScreen(
             label = { Text(stringResource(R.string.receipt_amount)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = state.amount.isNotBlank() && state.amountRub == null,
+            supportingText = if (state.amount.isNotBlank() && state.amountRub == null) {
+                { Text(stringResource(R.string.receipt_amount_invalid, MAX_RECEIPT_AMOUNT_RUB)) }
+            } else null,
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !state.isSaving && state.createdReceipt == null
         )
         ReceiptPhotoPicker(
             photoUri = state.photoUri,
@@ -134,19 +151,26 @@ private fun AddReceiptScreen(
         if (state.photoSaveError) {
             Text(stringResource(R.string.receipt_photo_save_error), color = MaterialTheme.colorScheme.error)
         }
-        Button(
-            onClick = onSave,
-            enabled = state.canSave && retryEnabled && state.saveError != ReceiptRequestError.Unauthorized,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(if (state.isSaving) R.string.receipt_creating else R.string.receipt_save))
+        if (state.createdReceipt == null || state.photoUri != null) {
+            Button(
+                onClick = onSave,
+                enabled = state.canSave && retryEnabled && state.saveError != ReceiptRequestError.Unauthorized,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val label = when {
+                    state.isSaving -> R.string.receipt_creating
+                    state.createdReceipt != null -> R.string.receipt_save_photo
+                    else -> R.string.receipt_save
+                }
+                Text(stringResource(label))
+            }
         }
         OutlinedButton(
             onClick = onCancel,
             enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.button_cancel))
+            Text(stringResource(if (state.createdReceipt == null) R.string.button_cancel else R.string.receipt_finish_without_photo))
         }
     }
 }
