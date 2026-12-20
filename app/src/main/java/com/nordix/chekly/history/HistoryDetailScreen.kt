@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -143,6 +144,7 @@ fun ReceiptDetailScreen(
                     modifier = Modifier.weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)
                 ) {
+                    receipt.photoUri?.let { uri -> item { ReceiptPhoto(uri) } }
                     items(receipt.items, key = { it.id }) { item ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),

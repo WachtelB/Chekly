@@ -16,6 +16,7 @@ private const val KEY_SHOP_PREFIX = "edit_shop_"
 private const val KEY_ADDRESS_PREFIX = "edit_addr_"
 private const val KEY_CATEGORY_PREFIX = "edit_cat_"
 private const val KEY_DATE_PREFIX = "edit_date_"
+private const val KEY_PHOTO_PREFIX = "edit_photo_"
 private const val KEY_DIRTY_PREFIX = "edit_dirty_"
 
 class ReceiptEditViewModel(
@@ -52,6 +53,8 @@ class ReceiptEditViewModel(
         val savedAddress = savedStateHandle["${KEY_ADDRESS_PREFIX}$receiptId"] ?: receipt.shopAddress
         val savedCategory = savedStateHandle["${KEY_CATEGORY_PREFIX}$receiptId"] ?: receipt.category
         val savedDate = savedStateHandle["${KEY_DATE_PREFIX}$receiptId"] ?: receipt.dateText
+        val photoKey = "${KEY_PHOTO_PREFIX}$receiptId"
+        val savedPhoto = if (savedStateHandle.contains(photoKey)) savedStateHandle.get<String>(photoKey) else receipt.photoUri
         val savedDirty = savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] ?: false
 
         _uiState.value = ReceiptEditUiState(
@@ -61,6 +64,7 @@ class ReceiptEditViewModel(
             category = savedCategory,
             dateText = savedDate,
             items = initialItems,
+            photoUri = savedPhoto,
             hasUnsavedChanges = savedDirty
         )
     }
@@ -129,6 +133,22 @@ class ReceiptEditViewModel(
         }
     }
 
+    fun onPhotoChange(receiptId: String, photoUri: String?) {
+        if (_uiState.value.photoUri == photoUri) return
+        savedStateHandle["${KEY_PHOTO_PREFIX}$receiptId"] = photoUri
+        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
+        _uiState.update { it.copy(photoUri = photoUri, hasUnsavedChanges = true, errorRes = null) }
+    }
+
+    fun discardDraft(receiptId: String) {
+        val prefixes = listOf(
+            KEY_SHOP_PREFIX, KEY_ADDRESS_PREFIX, KEY_CATEGORY_PREFIX, KEY_DATE_PREFIX,
+            KEY_ITEMS_PREFIX, KEY_PHOTO_PREFIX, KEY_DIRTY_PREFIX
+        )
+        prefixes.forEach { savedStateHandle.remove<Any>("$it$receiptId") }
+        initializedId = null
+    }
+
     fun saveReceipt(receiptId: String, onSaved: () -> Unit) {
         val current = _uiState.value
         if (current.shopName.isBlank()) {
@@ -156,16 +176,20 @@ class ReceiptEditViewModel(
             return
         }
 
-        ReceiptRepository.updateReceipt(
+        val saved = ReceiptRepository.updateReceipt(
             id = receiptId,
             shopName = current.shopName,
             shopAddress = current.shopAddress,
             category = current.category,
             dateText = current.dateText,
-            items = validItems
+            items = validItems,
+            photoUri = current.photoUri
         )
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = false
-        savedStateHandle["${KEY_ITEMS_PREFIX}$receiptId"] = null
+        if (!saved) {
+            _uiState.update { it.copy(errorRes = R.string.receipt_photo_save_error) }
+            return
+        }
+        discardDraft(receiptId)
         onSaved()
     }
 }

@@ -25,6 +25,7 @@ data class ReceiptEditUiState(
     val category: String = "",
     val dateText: String = "",
     val items: List<EditableReceiptItem> = emptyList(),
+    val photoUri: String? = null,
     val hasUnsavedChanges: Boolean = false,
     @StringRes val errorRes: Int? = null
 ) {

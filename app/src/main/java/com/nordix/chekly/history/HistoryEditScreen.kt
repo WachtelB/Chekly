@@ -1,6 +1,8 @@
 package com.nordix.chekly.history
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.ReceiptCategory
+import androidx.compose.ui.unit.dp
+import com.nordix.chekly.addreceipt.ReceiptPhotoPicker
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
@@ -52,6 +57,9 @@ fun ReceiptEditScreenContainer(
     val viewModel: ReceiptEditViewModel = viewModel(key = "edit_$receiptId")
     viewModel.init(receiptId)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onPhotoChange(receiptId, it.toString()) }
+    }
 
     var showExitDialog by remember { mutableStateOf(false) }
 
@@ -76,6 +84,7 @@ fun ReceiptEditScreenContainer(
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
+                    viewModel.discardDraft(receiptId)
                     onBack()
                 }) { Text(stringResource(R.string.button_leave)) }
             },
@@ -122,6 +131,13 @@ fun ReceiptEditScreenContainer(
             },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
+        )
+
+        state.photoUri?.let { ReceiptPhoto(it, Modifier.heightIn(max = 160.dp)) }
+        ReceiptPhotoPicker(
+            photoUri = state.photoUri,
+            onPickPhoto = { photoPicker.launch(arrayOf("image/*")) },
+            onRemovePhoto = { viewModel.onPhotoChange(receiptId, null) }
         )
 
         HorizontalDivider()

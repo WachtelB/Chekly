@@ -1,5 +1,7 @@
 package com.nordix.chekly.data
 
+import android.content.Context
+import com.nordix.chekly.addreceipt.ReceiptStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -15,11 +17,31 @@ private val demoReceiptSearchDelay = 350.milliseconds
 private val demoFilterErrorQueries = setOf("error", "ошибка")
 
 object ReceiptRepository : ReceiptsDataSource {
+    private var receiptStore: ReceiptStore? = null
+
     private val _receipts = MutableStateFlow(sampleReceipts)
     val receipts: StateFlow<List<Receipt>> = _receipts.asStateFlow()
 
     private val _selectedPeriod = MutableStateFlow(SelectedPeriod())
     val selectedPeriod: StateFlow<SelectedPeriod> = _selectedPeriod.asStateFlow()
+
+    internal fun loadSavedReceipts(context: Context) {
+        if (receiptStore != null) return
+        val store = ReceiptStore(context.applicationContext)
+        val saved = store.load()
+        receiptStore = store
+        val byId = saved.associateBy { it.id }
+        _receipts.update { current ->
+            val currentIds = current.map { it.id }.toSet()
+            saved.filterNot { it.id in currentIds } + current.map { byId[it.id] ?: it }
+        }
+    }
+
+    internal fun addReceipt(receipt: Receipt): Boolean {
+        if (!checkNotNull(receiptStore).save(receipt)) return false
+        _receipts.update { listOf(receipt) + it }
+        return true
+    }
 
     fun setPeriod(monthIndex: Int, year: Int) {
         _selectedPeriod.value = SelectedPeriod(monthIndex = monthIndex, year = year)
@@ -85,22 +107,20 @@ object ReceiptRepository : ReceiptsDataSource {
         shopAddress: String,
         category: String,
         dateText: String,
-        items: List<ReceiptItem>
-    ) {
-        _receipts.update { list ->
-            list.map { receipt ->
-                if (receipt.id == id) {
-                    receipt.copy(
-                        shopName = shopName.trim(),
-                        shopAddress = shopAddress.trim(),
-                        category = category.trim(),
-                        dateText = dateText.trim(),
-                        items = items
-                    )
-                } else {
-                    receipt
-                }
-            }
-        }
+        items: List<ReceiptItem>,
+        photoUri: String?
+    ): Boolean {
+        val receipt = getReceiptById(id) ?: return false
+        val updated = receipt.copy(
+            shopName = shopName.trim(),
+            shopAddress = shopAddress.trim(),
+            category = category.trim(),
+            dateText = dateText.trim(),
+            items = items,
+            photoUri = photoUri
+        )
+        if (receiptStore?.save(updated, previousPhotoUri = receipt.photoUri) == false) return false
+        _receipts.update { list -> list.map { if (it.id == id) updated else it } }
+        return true
     }
 }

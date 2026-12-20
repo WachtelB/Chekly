@@ -20,7 +20,8 @@ data class Receipt(
     val dateText: String,
     val monthIndex: Int = Calendar.OCTOBER,
     val year: Int = SelectedPeriod.DEMO_YEAR,
-    val items: List<ReceiptItem> = emptyList()
+    val items: List<ReceiptItem> = emptyList(),
+    val photoUri: String? = null
 ) {
     val amountRub: Long
         get() = items.sumOf { it.totalRub }
