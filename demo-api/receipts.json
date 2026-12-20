@@ -1,0 +1,74 @@
+[
+  {
+    "id": "1",
+    "shop_name": "Пятёрочка",
+    "shop_address": "Москва, Каширское ш., 31",
+    "category": "Продукты",
+    "date_text": "25 окт. 2026, 18:40",
+    "purchased_at": "2026-10-25T18:40:00",
+    "month_index": 9,
+    "year": 2026,
+    "items": [
+      {"id": "1_1", "name": "Молоко домик в деревне 3.2%", "quantity": 2, "price_rub": 95},
+      {"id": "1_2", "name": "Филе куриное охлажденное", "quantity": 1, "price_rub": 420},
+      {"id": "1_3", "name": "Сыр Российский 200г", "quantity": 1, "price_rub": 240},
+      {"id": "1_4", "name": "Кофе зерновой 1кг", "quantity": 1, "price_rub": 1370}
+    ]
+  },
+  {
+    "id": "2",
+    "shop_name": "Яндекс Заправки",
+    "shop_address": "Москва, Варшавское ш., 141",
+    "category": "Транспорт",
+    "date_text": "24 окт. 2026, 09:15",
+    "purchased_at": "2026-10-24T09:15:00",
+    "month_index": 9,
+    "year": 2026,
+    "items": [
+      {"id": "2_1", "name": "АИ-95 (35 л)", "quantity": 35, "price_rub": 60}
+    ]
+  },
+  {
+    "id": "3",
+    "shop_name": "Вкусно и точка",
+    "shop_address": "Москва, м. Каширская",
+    "category": "Кафе",
+    "date_text": "24 окт. 2026, 13:20",
+    "purchased_at": "2026-10-24T13:20:00",
+    "month_index": 9,
+    "year": 2026,
+    "items": [
+      {"id": "3_1", "name": "Биг Спешиал Комбо", "quantity": 1, "price_rub": 465},
+      {"id": "3_2", "name": "Наггетсы 9 шт.", "quantity": 1, "price_rub": 165},
+      {"id": "3_3", "name": "Капучино большой", "quantity": 1, "price_rub": 170}
+    ]
+  },
+  {
+    "id": "4",
+    "shop_name": "Киномакс",
+    "shop_address": "ТРЦ Москворечье",
+    "category": "Развлечения",
+    "date_text": "22 окт. 2026, 20:00",
+    "purchased_at": "2026-10-22T20:00:00",
+    "month_index": 9,
+    "year": 2026,
+    "items": [
+      {"id": "4_1", "name": "Билет в кино VIP", "quantity": 2, "price_rub": 650},
+      {"id": "4_2", "name": "Попкорн карамельный большой", "quantity": 1, "price_rub": 500}
+    ]
+  },
+  {
+    "id": "5",
+    "shop_name": "Перекрёсток",
+    "shop_address": "Москва, пр-т Андропова, 22",
+    "category": "Продукты",
+    "date_text": "15 нояб. 2026, 19:10",
+    "purchased_at": "2026-11-15T19:10:00",
+    "month_index": 10,
+    "year": 2026,
+    "items": [
+      {"id": "5_1", "name": "Форель слабосолёная 200г", "quantity": 1, "price_rub": 590},
+      {"id": "5_2", "name": "Авокадо Хасс", "quantity": 2, "price_rub": 180}
+    ]
+  }
+]
