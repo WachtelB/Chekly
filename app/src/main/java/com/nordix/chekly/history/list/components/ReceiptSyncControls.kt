@@ -19,15 +19,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import com.nordix.chekly.R
-import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
 import com.nordix.chekly.data.model.sync.ReceiptBudgetCheck
 import com.nordix.chekly.data.model.sync.ReceiptSyncFailure
 import com.nordix.chekly.data.model.sync.ReceiptSyncStage
+import com.nordix.chekly.history.domain.HistoryBackgroundSyncState
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
 internal fun ReceiptSyncControls(
-    run: ReceiptSyncRunEntity?,
+    run: HistoryBackgroundSyncState?,
     onSync: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -47,7 +47,7 @@ internal fun ReceiptSyncControls(
         ReceiptSyncStage.CheckingBudget -> R.string.receipt_sync_checking_budget
         ReceiptSyncStage.Retrying -> R.string.receipt_sync_retrying
         ReceiptSyncStage.Succeeded -> R.string.receipt_sync_done
-        ReceiptSyncStage.Failed -> run?.failure.toMessage()
+        ReceiptSyncStage.Failed -> run.failure.toMessage()
         ReceiptSyncStage.Cancelled -> R.string.receipt_sync_cancelled
         null -> null
     }
@@ -55,8 +55,8 @@ internal fun ReceiptSyncControls(
         if (message != null) {
             Text(text = stringResource(message), style = MaterialTheme.typography.bodySmall)
         }
-        if (stage == ReceiptSyncStage.Succeeded && run?.budgetSpentRub != null) {
-            ReceiptBudgetSummary(ReceiptBudgetCheck(run.budgetSpentRub, run.budgetLimitRub))
+        if (stage == ReceiptSyncStage.Succeeded) {
+            run.budget?.let { ReceiptBudgetSummary(it) }
         }
         if (inProgress) {
             OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.button_cancel)) }

@@ -12,6 +12,7 @@ import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.search.historyCacheLifetimeMillis
 import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.history.list.HistoryListResult
+import com.nordix.chekly.history.domain.LoadHistoryPage
 import com.nordix.chekly.history.list.HistoryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,9 +97,11 @@ class HistorySyncTest {
         val source = SyncSource(now, withCache)
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
+        val limits = FakeBudgetLimitsRepository(10_000)
         val viewModel = HistoryViewModel(
-            SavedStateHandle(), source, FakePeriodRepository(), FakeBudgetLimitsRepository(10_000),
-            FakeHistorySettingsRepository(), now = now, networkAvailable = source.online, defaultDispatcher = dispatcher
+            SavedStateHandle(), source, FakePeriodRepository(), limits, FakeHistorySettingsRepository(),
+            loadHistoryPage = LoadHistoryPage(source, limits, now),
+            now = now, networkAvailable = source.online, defaultDispatcher = dispatcher
         )
         val collector = backgroundScope.launch { viewModel.uiState.collect {} }
         try {

@@ -14,6 +14,9 @@ import com.nordix.chekly.data.local.dao.ReceiptSyncRunDao
 import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
 import com.nordix.chekly.data.model.sync.ReceiptSyncStage
 import com.nordix.chekly.data.model.SelectedPeriod
+import com.nordix.chekly.data.model.sync.ReceiptBudgetCheck
+import com.nordix.chekly.history.domain.HistoryBackgroundSync
+import com.nordix.chekly.history.domain.HistoryBackgroundSyncState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -35,26 +38,31 @@ internal class ReceiptSyncScheduler(
     private val workManager: WorkManager,
     private val runs: ReceiptSyncRunDao,
     private val scope: CoroutineScope
-) {
+) : HistoryBackgroundSync {
     private val workInfos = workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_SYNC_WORK)
 
-    val state = combine(runs.observeLatest(), workInfos) { run, infos ->
+    override val state = combine(runs.observeLatest(), workInfos) { run, infos ->
         if (run == null) return@combine null
         val workState = infos.find { it.id.toString() == run.workId }?.state
-        when {
+        val current = when {
             infos.any { it.belongsTo(run.workId) && it.state == WorkInfo.State.CANCELLED } ->
                 run.copy(stage = ReceiptSyncStage.Cancelled, failure = null)
             workState == WorkInfo.State.ENQUEUED && run.stage != ReceiptSyncStage.Retrying ->
                 run.copy(stage = ReceiptSyncStage.Queued)
             else -> run
         }
+        HistoryBackgroundSyncState(
+            stage = current.stage,
+            failure = current.failure,
+            budget = current.budgetSpentRub?.let { ReceiptBudgetCheck(it, current.budgetLimitRub) }
+        )
     }
 
-    fun requestSync() {
+    override fun requestSync() {
         scope.launch { enqueueSync() }
     }
 
-    fun cancelSync() {
+    override fun cancelSync() {
         scope.launch {
             val run = runs.latest() ?: return@launch
             val active = workInfos.first().firstOrNull {

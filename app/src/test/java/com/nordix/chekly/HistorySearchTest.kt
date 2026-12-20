@@ -13,6 +13,7 @@ import com.nordix.chekly.data.model.sampleReceipts
 import com.nordix.chekly.data.model.search.toReceiptPage
 import com.nordix.chekly.history.list.HistoryListResult
 import com.nordix.chekly.history.list.HistoryNextPage
+import com.nordix.chekly.history.domain.LoadHistoryPage
 import com.nordix.chekly.history.list.HistoryViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -227,8 +228,10 @@ private class HistoryFixture(dispatcher: CoroutineDispatcher) {
     val content: HistoryListResult.Content get() = viewModel.uiState.value.result as HistoryListResult.Content
 
     val periods = FakePeriodRepository()
+    private val limits = FakeBudgetLimitsRepository(delayMillis = 550)
     val viewModel = HistoryViewModel(
-        SavedStateHandle(), receipts, periods, FakeBudgetLimitsRepository(delayMillis = 550), FakeHistorySettingsRepository(),
+        SavedStateHandle(), receipts, periods, limits, FakeHistorySettingsRepository(),
+        loadHistoryPage = LoadHistoryPage(receipts, limits),
         defaultDispatcher = dispatcher
     )
 }

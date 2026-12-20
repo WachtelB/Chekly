@@ -25,7 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.search.ReceiptSortOrder
@@ -52,7 +52,7 @@ fun HistoryListScreenContainer(
     onReceiptClick: (String) -> Unit,
     onMainAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
+    viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sync by viewModel.backgroundSync.collectAsStateWithLifecycle(initialValue = null)

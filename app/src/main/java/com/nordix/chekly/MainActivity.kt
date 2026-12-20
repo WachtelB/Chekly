@@ -12,9 +12,11 @@ import com.nordix.chekly.challenge.shareChallenge
 import com.nordix.chekly.main.screen.MainScreenContainer
 import com.nordix.chekly.navigation.ReceiptDeepLink
 import com.nordix.chekly.ui.theme.CheklyTheme
+import dagger.hilt.android.AndroidEntryPoint
 
 private const val KEY_PENDING_RECEIPT_ID = "pending_receipt_id"
 
+@AndroidEntryPoint
 class MainActivity : LoggedActivity() {
 
     private var pendingReceiptId by mutableStateOf<String?>(null)

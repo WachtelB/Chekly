@@ -2,13 +2,7 @@ package com.nordix.chekly.history.list
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
-import com.nordix.chekly.data.model.search.HistorySync
 import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.model.search.ReceiptSortOrder
@@ -18,8 +12,13 @@ import com.nordix.chekly.data.repository.BudgetLimitsRepository
 import com.nordix.chekly.data.repository.HistorySettingsRepository
 import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
-import com.nordix.chekly.sync.ReceiptSyncScheduler
+import com.nordix.chekly.history.domain.HistoryBackgroundSync
+import com.nordix.chekly.history.domain.HistoryConnection
+import com.nordix.chekly.history.domain.LoadHistoryPage
+import dagger.Lazy
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -50,13 +48,13 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 private const val KEY_QUERY = "history_search_query"
 private const val KEY_CATEGORY = "history_selected_category"
 private const val KEY_SORT_ORDER = "history_sort_order"
 
+@HiltViewModel
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HistoryViewModel internal constructor(
     private val savedStateHandle: SavedStateHandle,
@@ -64,12 +62,34 @@ class HistoryViewModel internal constructor(
     private val periods: PeriodRepository,
     private val budgetLimits: BudgetLimitsRepository,
     private val settings: HistorySettingsRepository,
+    private val loadHistoryPage: LoadHistoryPage,
     private val onTokenChanged: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val networkAvailable: Flow<Boolean> = flowOf(true),
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val syncScheduler: ReceiptSyncScheduler? = null
+    private val syncScheduler: HistoryBackgroundSync? = null
 ) : ViewModel() {
+    @Inject
+    internal constructor(
+        savedStateHandle: SavedStateHandle,
+        receipts: ReceiptRepository,
+        periods: PeriodRepository,
+        budgetLimits: BudgetLimitsRepository,
+        settings: HistorySettingsRepository,
+        loadHistoryPage: LoadHistoryPage,
+        connection: HistoryConnection,
+        backgroundSync: Lazy<HistoryBackgroundSync>
+    ) : this(
+        savedStateHandle = savedStateHandle,
+        receipts = receipts,
+        periods = periods,
+        budgetLimits = budgetLimits,
+        settings = settings,
+        loadHistoryPage = loadHistoryPage,
+        onTokenChanged = connection::updateToken,
+        networkAvailable = connection.online,
+        syncScheduler = if (connection.hasRemote) backgroundSync.get() else null
+    )
 
     internal val canSyncInBackground = syncScheduler != null
     internal val backgroundSync = syncScheduler?.state ?: flowOf(null)
@@ -207,7 +227,15 @@ class HistoryViewModel internal constructor(
         emit(HistoryRefreshState.Loading(lastSync))
         retryBlocked.first { !it }
         var refresh = try {
-            loadHistory(params, lastSync.takeIf { fresh && !force })
+            val loaded = loadHistoryPage(
+                period = params.period,
+                normalizedQuery = params.normalizedQuery,
+                category = params.category,
+                sortOrder = params.sortOrder,
+                simulateLimitsError = params.simulateLimitsError,
+                cached = lastSync.takeIf { fresh && !force }
+            )
+            HistoryRefreshState.Ready(loaded.page, loaded.limits, loaded.syncedAtMillis)
         } catch (error: IOException) {
             emit(HistoryRefreshState.Failed(handleRequestError(error), lastSync))
             return@flow
@@ -226,38 +254,6 @@ class HistoryViewModel internal constructor(
             refresh = loadNextPage(params, refresh, cursor, loadedCursors)
             emit(refresh)
         }
-    }
-
-    private suspend fun loadHistory(params: HistorySearchParams, cached: HistorySync?): HistoryRefreshState.Ready = supervisorScope {
-        val receiptsDeferred = async {
-            cached?.page ?: loadReceipts(params)
-        }
-        val limitsDeferred = async {
-            budgetLimits.loadMonthlyLimits(
-                monthIndex = params.period.monthIndex,
-                year = params.period.year,
-                simulateError = params.simulateLimitsError
-            )
-        }
-
-        val search = try {
-            receiptsDeferred.await()
-        } catch (error: IOException) {
-            limitsDeferred.cancel()
-            throw error
-        }
-        val limits = try {
-            limitsDeferred.await()
-        } catch (_: IOException) {
-            null
-        }
-
-        val syncedAt = cached?.syncedAtMillis ?: if (params.canUseCachedPage) {
-            receipts.readSync(params.period, params.category, params.sortOrder)?.syncedAtMillis
-        } else {
-            now()
-        }
-        HistoryRefreshState.Ready(search, limits, syncedAt)
     }
 
     private suspend fun loadNextPage(
@@ -299,23 +295,5 @@ class HistoryViewModel internal constructor(
             }
         }
         return error
-    }
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                HistoryViewModel(
-                    savedStateHandle = createSavedStateHandle(),
-                    receipts = application.receipts,
-                    periods = application.periods,
-                    budgetLimits = application.budgetLimits,
-                    settings = application.historySettings,
-                    onTokenChanged = application::updateHistoryToken,
-                    networkAvailable = application.historyOnline,
-                    syncScheduler = application.receiptSyncScheduler
-                )
-            }
-        }
     }
 }

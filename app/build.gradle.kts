@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
     kotlin("plugin.serialization")
 }
 
@@ -48,6 +49,10 @@ ksp {
     arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path)
 }
 
+hilt {
+    enableAggregatingTask = true
+}
+
 configurations.all {
     resolutionStrategy {
         force("androidx.test.espresso:espresso-core:3.7.0")
@@ -56,6 +61,9 @@ configurations.all {
 }
 
 dependencies {
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.viewmodel.compose)
+    ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
