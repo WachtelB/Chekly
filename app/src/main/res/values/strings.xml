@@ -127,4 +127,5 @@
     <string name="receipt_photo_unavailable">Фото чека недоступно</string>
     <string name="receipt_manual_total">Сумма чека</string>
     <string name="receipt_creating">Сохранение…</string>
+    <string name="history_clear_search">Очистить поиск</string>
 </resources>

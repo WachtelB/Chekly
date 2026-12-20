@@ -34,9 +34,9 @@ class MainActivity : LoggedActivity() {
         setContent {
             CheklyTheme {
                 MainScreenContainer(
-                    onPermission = photoRequests::onPermission,
                     deepLinkReceiptId = pendingReceiptId,
                     onDeepLinkConsumed = { pendingReceiptId = null },
+                    onPermission = photoRequests::onPermission,
                     onShareChallenge = { challenge ->
                         shareChallenge(this@MainActivity, challenge)
                     }

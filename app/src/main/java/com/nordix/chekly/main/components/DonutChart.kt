@@ -17,6 +17,10 @@ import com.nordix.chekly.R
 import com.nordix.chekly.main.CategoryExpense
 import com.nordix.chekly.ui.theme.CheklyDimens
 
+private const val TOP_ANGLE = -90f
+private const val FULL_CIRCLE_ANGLE = 360f
+private const val SEGMENT_GAP_ANGLE = 4f
+
 @Composable
 fun DonutChart(
     categories: List<CategoryExpense>,
@@ -32,16 +36,15 @@ fun DonutChart(
     ) {
         Canvas(modifier = Modifier.size(CheklyDimens.DonutChartSize)) {
             val strokeWidthPx = CheklyDimens.DonutStrokeWidth.toPx()
-            var currentStartAngle = -90f
-            val gapAngle = 4f
+            var currentStartAngle = TOP_ANGLE
 
             categories.forEach { item ->
-                val sweepAngle = (item.amountRub / totalAmountFloat) * 360f
+                val sweepAngle = (item.amountRub / totalAmountFloat) * FULL_CIRCLE_ANGLE
 
                 drawArc(
                     color = item.color,
-                    startAngle = currentStartAngle + (gapAngle / 2f),
-                    sweepAngle = (sweepAngle - gapAngle).coerceAtLeast(1f),
+                    startAngle = currentStartAngle + (SEGMENT_GAP_ANGLE / 2f),
+                    sweepAngle = (sweepAngle - SEGMENT_GAP_ANGLE).coerceAtLeast(1f),
                     useCenter = false,
                     style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
                 )
@@ -51,7 +54,7 @@ fun DonutChart(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "$formattedTotal ₽",
+                text = stringResource(R.string.formatted_amount_rub, formattedTotal),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center

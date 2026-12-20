@@ -3,6 +3,8 @@ package com.nordix.chekly.ui.theme
 import androidx.compose.ui.unit.dp
 
 object CheklyDimens {
+    const val LargeFontScale = 1.5f
+
     val ScreenPadding = 16.dp
     val SpacingXSmall = 4.dp
     val SpacingSmall = 8.dp
