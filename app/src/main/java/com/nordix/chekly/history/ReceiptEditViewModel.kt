@@ -2,194 +2,250 @@ package com.nordix.chekly.history
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptItem
-import com.nordix.chekly.data.ReceiptRepository
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.nordix.chekly.CheklyApplication
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptDetailsDataSource
+import com.nordix.chekly.data.ReceiptPhotos
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.ReceiptRequestException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.IOException
+import java.util.UUID
 
-private const val KEY_ITEMS_PREFIX = "edit_items_json_"
-private const val KEY_SHOP_PREFIX = "edit_shop_"
-private const val KEY_ADDRESS_PREFIX = "edit_addr_"
-private const val KEY_CATEGORY_PREFIX = "edit_cat_"
-private const val KEY_DATE_PREFIX = "edit_date_"
-private const val KEY_PHOTO_PREFIX = "edit_photo_"
-private const val KEY_DIRTY_PREFIX = "edit_dirty_"
+private const val KEY_DRAFT = "receipt_edit_draft"
 
-class ReceiptEditViewModel(
-    private val savedStateHandle: SavedStateHandle
+internal class ReceiptEditViewModel(
+    private val savedStateHandle: SavedStateHandle,
+    private val receipts: ReceiptDetailsDataSource,
+    private val onTokenChanged: (String) -> Unit = {},
+    private val findPhoto: (String) -> String? = { null },
+    private val savePhoto: suspend (String, String?) -> Unit = { _, _ -> }
 ) : ViewModel() {
+    private val _uiState = MutableStateFlow<ReceiptEditUiState>(ReceiptEditUiState.Loading)
+    val uiState = _uiState.asStateFlow()
 
-    private var initializedId: String? = null
-    private val _uiState = MutableStateFlow(ReceiptEditUiState())
-    val uiState: StateFlow<ReceiptEditUiState> = _uiState.asStateFlow()
+    private var loadedId: String? = null
+    private var loadJob: Job? = null
 
-    fun init(receiptId: String) {
-        if (initializedId == receiptId) return
-        initializedId = receiptId
-
-        val receipt = ReceiptRepository.getReceiptById(receiptId)
-        if (receipt == null) {
-            _uiState.value = ReceiptEditUiState(receiptFound = false)
-            return
-        }
-
-        val savedItemsJson = savedStateHandle.get<String>("${KEY_ITEMS_PREFIX}$receiptId")
-        val initialItems = savedItemsJson?.let {
-            runCatching { Json.decodeFromString<List<EditableReceiptItem>>(it) }.getOrNull()
-        } ?: receipt.items.map {
-            EditableReceiptItem(
-                id = it.id,
-                name = it.name,
-                quantityText = it.quantity.toString(),
-                priceText = it.priceRub.toString()
-            )
-        }
-
-        val savedShop = savedStateHandle["${KEY_SHOP_PREFIX}$receiptId"] ?: receipt.shopName
-        val savedAddress = savedStateHandle["${KEY_ADDRESS_PREFIX}$receiptId"] ?: receipt.shopAddress
-        val savedCategory = savedStateHandle["${KEY_CATEGORY_PREFIX}$receiptId"] ?: receipt.category
-        val savedDate = savedStateHandle["${KEY_DATE_PREFIX}$receiptId"] ?: receipt.dateText
-        val photoKey = "${KEY_PHOTO_PREFIX}$receiptId"
-        val savedPhoto = if (savedStateHandle.contains(photoKey)) savedStateHandle.get<String>(photoKey) else receipt.photoUri
-        val savedDirty = savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] ?: false
-
-        _uiState.value = ReceiptEditUiState(
-            receiptFound = true,
-            shopName = savedShop,
-            shopAddress = savedAddress,
-            category = savedCategory,
-            dateText = savedDate,
-            items = initialItems,
-            photoUri = savedPhoto,
-            hasUnsavedChanges = savedDirty
-        )
+    fun openReceipt(id: String) {
+        if (loadedId != id) loadReceipt(id)
     }
 
-    private fun saveItemsToHandle(receiptId: String, items: List<EditableReceiptItem>) {
-        savedStateHandle["${KEY_ITEMS_PREFIX}$receiptId"] = Json.encodeToString(items)
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
-    }
-
-    fun onShopNameChange(receiptId: String, value: String) {
-        savedStateHandle["${KEY_SHOP_PREFIX}$receiptId"] = value
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
-        _uiState.update { it.copy(shopName = value, hasUnsavedChanges = true, errorRes = null) }
-    }
-
-    fun onAddressChange(receiptId: String, value: String) {
-        savedStateHandle["${KEY_ADDRESS_PREFIX}$receiptId"] = value
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
-        _uiState.update { it.copy(shopAddress = value, hasUnsavedChanges = true) }
-    }
-
-    fun onCategoryChange(receiptId: String, value: String) {
-        savedStateHandle["${KEY_CATEGORY_PREFIX}$receiptId"] = value
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
-        _uiState.update { it.copy(category = value, hasUnsavedChanges = true) }
-    }
-
-    fun onItemChange(
-        receiptId: String,
-        itemId: String,
-        name: String,
-        quantity: String,
-        price: String
-    ) {
-        _uiState.update { current ->
-            val updatedItems = current.items.map { item ->
-                if (item.id == itemId) {
-                    item.copy(name = name, quantityText = quantity, priceText = price)
-                } else item
-            }
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true, errorRes = null)
-        }
-    }
-
-    fun onAddItem(receiptId: String) {
-        _uiState.update { current ->
-            val newItem = EditableReceiptItem(
-                id = "${receiptId}_${System.currentTimeMillis()}",
-                name = "",
-                quantityText = "1",
-                priceText = ""
-            )
-            val updatedItems = current.items + newItem
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true)
-        }
-    }
-
-    fun onRemoveItem(receiptId: String, itemId: String) {
-        _uiState.update { current ->
-            if (current.items.size <= 1) return@update current
-            val updatedItems = current.items.filterNot { it.id == itemId }
-            saveItemsToHandle(receiptId, updatedItems)
-            current.copy(items = updatedItems, hasUnsavedChanges = true)
-        }
-    }
-
-    fun onPhotoChange(receiptId: String, photoUri: String?) {
-        if (_uiState.value.photoUri == photoUri) return
-        savedStateHandle["${KEY_PHOTO_PREFIX}$receiptId"] = photoUri
-        savedStateHandle["${KEY_DIRTY_PREFIX}$receiptId"] = true
-        _uiState.update { it.copy(photoUri = photoUri, hasUnsavedChanges = true, errorRes = null) }
-    }
-
-    fun discardDraft(receiptId: String) {
-        val prefixes = listOf(
-            KEY_SHOP_PREFIX, KEY_ADDRESS_PREFIX, KEY_CATEGORY_PREFIX, KEY_DATE_PREFIX,
-            KEY_ITEMS_PREFIX, KEY_PHOTO_PREFIX, KEY_DIRTY_PREFIX
-        )
-        prefixes.forEach { savedStateHandle.remove<Any>("$it$receiptId") }
-        initializedId = null
-    }
-
-    fun saveReceipt(receiptId: String, onSaved: () -> Unit) {
-        val current = _uiState.value
-        if (current.shopName.isBlank()) {
-            _uiState.update { it.copy(errorRes = R.string.receipt_shop_required) }
-            return
-        }
-
-        val validItems = current.items.mapNotNull { item ->
-            val qty = item.quantityText.toIntOrNull()
-            val price = item.priceText.toLongOrNull()
-            if (item.name.isNotBlank() && qty != null && qty > 0 && price != null && price > 0) {
-                ReceiptItem(
-                    id = item.id,
-                    name = item.name.trim(),
-                    quantity = qty,
-                    priceRub = price
+    fun loadReceipt(id: String) {
+        loadedId = id
+        loadJob?.cancel()
+        _uiState.value = ReceiptEditUiState.Loading
+        loadJob = viewModelScope.launch {
+            try {
+                val receipt = receipts.loadReceipt(id)
+                _uiState.value = ReceiptEditUiState.Ready(
+                    receipt,
+                    restoreDraft(receipt),
+                    savedPhotoUri = findPhoto(id)
                 )
-            } else null
-        }
-
-        if (validItems.size != current.items.size || validItems.isEmpty()) {
-            _uiState.update {
-                it.copy(errorRes = R.string.receipt_items_invalid)
+            } catch (failure: ReceiptRequestException) {
+                _uiState.value = ReceiptEditUiState.LoadError(failure.error)
             }
-            return
+        }
+    }
+
+    fun updateToken(token: String) = onTokenChanged(token)
+
+    fun onShopNameChange(value: String) = edit { it.copy(shopName = value) }
+
+    fun onAddressChange(value: String) = edit { it.copy(shopAddress = value) }
+
+    fun onCategoryChange(value: String) = edit { it.copy(category = value) }
+
+    fun onPhotoChange(uri: String?) {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        val change = when {
+            uri == state.savedPhotoUri -> ReceiptPhotoChange.Unchanged
+            uri == null -> ReceiptPhotoChange.Remove
+            else -> ReceiptPhotoChange.Replace(uri)
+        }
+        edit { it.copy(photoChange = change) }
+    }
+
+    fun onItemChange(itemId: String, name: String, quantity: String, price: String) = edit { draft ->
+        draft.copy(items = draft.items.map { item ->
+            if (item.id == itemId) item.copy(name = name, quantityText = quantity, priceText = price) else item
+        })
+    }
+
+    fun onAddItem() = edit { draft ->
+        draft.copy(items = draft.items + EditableReceiptItem(UUID.randomUUID().toString(), "", "1", ""))
+    }
+
+    fun onRemoveItem(itemId: String) = edit { draft ->
+        if (draft.items.size <= 1) draft else draft.copy(items = draft.items.filterNot { it.id == itemId })
+    }
+
+    fun discardDraft() {
+        savedStateHandle.remove<String>(KEY_DRAFT)
+    }
+
+    fun saveReceipt(onSaved: () -> Unit) {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        if (state.save.isBusy || state.save is ReceiptSaveState.Conflict || state.save is ReceiptSaveState.ReviewLatest) return
+        val draft = state.draft
+        val photoOnly = draft.photoChange != ReceiptPhotoChange.Unchanged &&
+            draft.copy(photoChange = ReceiptPhotoChange.Unchanged) == state.receipt.toDraft()
+        val change = if (photoOnly) {
+            null
+        } else {
+            editedReceipt(state) ?: return
         }
 
-        val saved = ReceiptRepository.updateReceipt(
-            id = receiptId,
-            shopName = current.shopName,
-            shopAddress = current.shopAddress,
-            category = current.category,
-            dateText = current.dateText,
-            items = validItems,
-            photoUri = current.photoUri
-        )
-        if (!saved) {
-            _uiState.update { it.copy(errorRes = R.string.receipt_photo_save_error) }
-            return
+        _uiState.value = state.copy(save = ReceiptSaveState.Saving)
+        viewModelScope.launch {
+            val saved = try {
+                if (change == null) state.receipt else receipts.saveReceipt(change)
+            } catch (failure: IOException) {
+                val error = (failure as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
+                val result = if (error == ReceiptRequestError.Conflict) ReceiptSaveState.Conflict()
+                else ReceiptSaveState.Failed(error)
+                _uiState.value = state.copy(save = result)
+                return@launch
+            }
+
+            val savedState = state.copy(receipt = saved, draft = saved.toDraft().copy(photoChange = draft.photoChange))
+            storeDraft(savedState)
+            if (!applyPhotoChange(saved.id, draft.photoChange)) {
+                _uiState.value = savedState.copy(save = ReceiptSaveState.PhotoFailed)
+                return@launch
+            }
+
+            discardDraft()
+            _uiState.value = ReceiptEditUiState.Ready(saved, saved.toDraft(), savedPhotoUri = findPhoto(saved.id))
+            onSaved()
         }
-        discardDraft(receiptId)
-        onSaved()
+    }
+
+    private fun editedReceipt(state: ReceiptEditUiState.Ready): Receipt? {
+        val draft = state.draft
+        if (draft.shopName.isBlank()) {
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Укажите название магазина"))
+            return null
+        }
+
+        val items = draft.items.mapNotNull { it.toReceiptItem() }
+        if (items.size != draft.items.size || items.isEmpty()) {
+            _uiState.value = state.copy(save = ReceiptSaveState.InvalidInput("Проверьте название, количество и цену каждой позиции"))
+            return null
+        }
+
+        return state.receipt.copy(
+            shopName = draft.shopName.trim(),
+            shopAddress = draft.shopAddress.trim(),
+            category = draft.category.trim(),
+            items = items,
+            version = draft.version
+        )
+    }
+
+    private suspend fun applyPhotoChange(id: String, change: ReceiptPhotoChange): Boolean = try {
+        when (change) {
+            ReceiptPhotoChange.Unchanged -> Unit
+            ReceiptPhotoChange.Remove -> savePhoto(id, null)
+            is ReceiptPhotoChange.Replace -> savePhoto(id, change.uri)
+        }
+        true
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    fun loadLatest() {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        if (state.save !is ReceiptSaveState.Conflict) return
+        _uiState.value = state.copy(save = ReceiptSaveState.LoadingLatest)
+        viewModelScope.launch {
+            try {
+                val latest = receipts.loadReceipt(state.receipt.id)
+                _uiState.value = state.copy(save = ReceiptSaveState.ReviewLatest(latest))
+            } catch (failure: ReceiptRequestException) {
+                _uiState.value = state.copy(save = ReceiptSaveState.Conflict(failure.error))
+            }
+        }
+    }
+
+    fun dismissLatest() {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        if (state.save is ReceiptSaveState.ReviewLatest) _uiState.value = state.copy(save = ReceiptSaveState.Conflict())
+    }
+
+    fun resolveConflict(keepDraft: Boolean) {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        val latest = (state.save as? ReceiptSaveState.ReviewLatest)?.receipt ?: return
+        val draft = if (keepDraft) state.draft.copy(version = latest.version) else latest.toDraft()
+        val resolved = state.copy(receipt = latest, draft = draft, save = ReceiptSaveState.Idle)
+        storeDraft(resolved)
+        _uiState.value = resolved
+    }
+
+    private fun edit(change: (ReceiptDraft) -> ReceiptDraft) {
+        val state = _uiState.value as? ReceiptEditUiState.Ready ?: return
+        if (state.save.isBusy || state.save is ReceiptSaveState.ReviewLatest) return
+        val save = if (state.save is ReceiptSaveState.Conflict) state.save else ReceiptSaveState.Idle
+        val updated = state.copy(draft = change(state.draft), save = save)
+        storeDraft(updated)
+        _uiState.value = updated
+    }
+
+    private fun storeDraft(state: ReceiptEditUiState.Ready) {
+        if (state.hasUnsavedChanges) savedStateHandle[KEY_DRAFT] = Json.encodeToString(state.draft)
+        else discardDraft()
+    }
+
+    private fun restoreDraft(receipt: Receipt): ReceiptDraft {
+        val stored = savedStateHandle.get<String>(KEY_DRAFT)?.let { decode<ReceiptDraft>(it) }
+        if (stored?.id == receipt.id) return stored
+
+        val draft = receipt.toDraft()
+        val id = receipt.id
+        if (savedStateHandle.remove<Boolean>("edit_dirty_$id") != true) return draft
+        val legacy = draft.copy(
+            shopName = savedStateHandle.remove<String>("edit_shop_$id") ?: draft.shopName,
+            shopAddress = savedStateHandle.remove<String>("edit_addr_$id") ?: draft.shopAddress,
+            category = savedStateHandle.remove<String>("edit_cat_$id") ?: draft.category,
+            items = savedStateHandle.remove<String>("edit_items_json_$id")?.let { decode<List<EditableReceiptItem>>(it) } ?: draft.items,
+            version = 1L
+        )
+        storeDraft(ReceiptEditUiState.Ready(receipt, legacy))
+        return legacy
+    }
+
+    private inline fun <reified T> decode(value: String): T? = try {
+        Json.decodeFromString<T>(value)
+    } catch (_: SerializationException) {
+        null
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val application = this[APPLICATION_KEY] as CheklyApplication
+                val photos = ReceiptPhotos(application)
+                ReceiptEditViewModel(
+                    createSavedStateHandle(),
+                    application.receipts,
+                    application::updateHistoryToken,
+                    photos::find,
+                    photos::save
+                )
+            }
+        }
     }
 }

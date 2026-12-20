@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Card
@@ -67,9 +68,8 @@ internal fun BudgetSummaryCard(spent: Long, limits: MonthlyBudgetLimits) {
 }
 
 @Composable
-internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Long, onEdit: (() -> Unit)?) {
+internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Long?, onEdit: (() -> Unit)?) {
     val name = stringResource(category.nameRes)
-    val overLimit = spent > limit
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = CheklyDimens.SpacingSmall),
         horizontalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
@@ -85,6 +85,7 @@ internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Lo
                     ReceiptCategory.TRANSPORT -> Icons.Default.DirectionsCar
                     ReceiptCategory.CAFES -> Icons.Default.Restaurant
                     ReceiptCategory.ENTERTAINMENT -> Icons.Default.ConfirmationNumber
+                    ReceiptCategory.OTHER -> Icons.Default.ReceiptLong
                 }
                 Icon(icon, contentDescription = null)
             }
@@ -94,12 +95,21 @@ internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Lo
             verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingXSmall)
         ) {
             Text(name, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.budget_category_amounts, formatAmount(spent), formatAmount(limit)))
-            LinearProgressIndicator(
-                progress = { budgetProgress(spent, limit) },
-                modifier = Modifier.fillMaxWidth(),
-                color = if (overLimit) MaterialTheme.colorScheme.error else colorForCategory(category.storedName)
-            )
+            if (limit == null) {
+                Text(stringResource(R.string.formatted_amount_rub, formatAmount(spent)))
+                Text(
+                    text = stringResource(R.string.budget_limit_not_set),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(stringResource(R.string.budget_category_amounts, formatAmount(spent), formatAmount(limit)))
+                LinearProgressIndicator(
+                    progress = { budgetProgress(spent, limit) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (spent > limit) MaterialTheme.colorScheme.error else colorForCategory(category.storedName)
+                )
+            }
         }
         onEdit?.let {
             IconButton(onClick = it) {

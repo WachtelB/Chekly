@@ -1,37 +1,41 @@
 package com.nordix.chekly.main
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewModelScope
-import com.nordix.chekly.R
+import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.MONTHS_PER_YEAR
-import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.ReceiptItem
 import com.nordix.chekly.data.ReceiptRepository
-import com.nordix.chekly.data.receiptDateFormat
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.ReceiptRequestException
+import com.nordix.chekly.data.ReceiptsDataSource
 import com.nordix.chekly.data.SelectedPeriod
-import com.nordix.chekly.data.selectableHistoryYears
+import com.nordix.chekly.data.loadMonthReceipts
+import com.nordix.chekly.main.components.allMonths
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Calendar
-import java.util.UUID
+import java.io.IOException
 
 private const val KEY_TAB = "saved_tab_name"
 private const val KEY_MONTH_INDEX = "saved_month_index"
 private const val KEY_YEAR = "saved_year"
 
 class MainViewModel(
-    private val application: Application,
-    private val savedStateHandle: SavedStateHandle
-) : AndroidViewModel(application) {
-
-    init {
-        ReceiptRepository.loadSavedReceipts(application)
-    }
+    private val savedStateHandle: SavedStateHandle,
+    private val receipts: ReceiptsDataSource,
+    private val onTokenChanged: (String) -> Unit
+) : ViewModel() {
 
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
         ?.let { runCatching { AppTab.valueOf(it) }.getOrNull() }
@@ -39,13 +43,13 @@ class MainViewModel(
     private val defaultPeriod = SelectedPeriod()
     private val initialMonth = savedStateHandle.get<Int>(KEY_MONTH_INDEX) ?: defaultPeriod.monthIndex
     private val initialYear = savedStateHandle.get<Int>(KEY_YEAR) ?: defaultPeriod.year
+    private val reload = MutableStateFlow(0)
 
     private val _uiState = MutableStateFlow(
         MainUiState(
             currentTab = initialTab,
             selectedMonthIndex = initialMonth,
-            selectedYear = initialYear,
-            result = evaluateResult(initialMonth, initialYear)
+            selectedYear = initialYear
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -53,12 +57,11 @@ class MainViewModel(
     init {
         ReceiptRepository.setPeriod(initialMonth, initialYear)
         viewModelScope.launch {
-            ReceiptRepository.receipts.collect {
-                _uiState.update { current ->
-                    current.copy(
-                        result = evaluateResult(current.selectedMonthIndex, current.selectedYear)
-                    )
-                }
+            val tab = uiState.map { it.currentTab }.distinctUntilChanged()
+            combine(ReceiptRepository.selectedPeriod, ReceiptRepository.receipts, tab, reload) { period, _, tab, _ ->
+                period.takeIf { tab == AppTab.HOME }
+            }.collectLatest { period ->
+                if (period != null) loadReceipts(period)
             }
         }
     }
@@ -68,7 +71,6 @@ class MainViewModel(
             is MainAction.TabSelected -> selectTab(action.tab)
             MainAction.SeeAllClick -> selectTab(AppTab.HISTORY)
             MainAction.AddReceiptClick -> selectTab(AppTab.ADD)
-            is MainAction.SaveReceipt -> saveReceipt(action)
             MainAction.ProfileClick -> selectTab(AppTab.CHALLENGES)
 
             MainAction.PrevMonthClick -> shiftMonth(delta = -1)
@@ -81,29 +83,33 @@ class MainViewModel(
                 _uiState.update { it.copy(isMonthPickerVisible = false) }
             }
             is MainAction.SelectPeriod -> {
-                val months = application.resources.getStringArray(R.array.month_names)
-                val monthIndex = action.monthIndex.takeIf { it in months.indices } ?: months.indices.first
-                val year = action.year.coerceIn(selectableHistoryYears)
+                val monthIndex = allMonths.indexOf(action.monthName).takeIf { it >= 0 } ?: 0
+                val year = action.year.coerceIn(1970, 2100)
                 updatePeriod(
                     monthIndex = monthIndex,
                     year = year,
-                    userMessage = application.getString(R.string.home_period_selected, months[monthIndex], year)
+                    userMessage = "Выбран период: ${allMonths[monthIndex]} $year"
                 )
             }
             is MainAction.ReceiptClicked -> {
-                val receipt = ReceiptRepository.getReceiptById(action.receiptId)
-                val shopTitle = receipt?.shopName ?: application.getString(R.string.receipt_id_label, action.receiptId)
+                val receipt = (_uiState.value.result as? MainResult.Content)
+                    ?.receipts?.find { it.id == action.receiptId }
+                val shopTitle = receipt?.shopName ?: "ID ${action.receiptId}"
                 _uiState.update {
-                    it.copy(userMessage = application.getString(R.string.home_receipt_shop, shopTitle))
+                    it.copy(userMessage = "Чек из магазина «$shopTitle»")
                 }
             }
-            MainAction.Retry -> {
-                updatePeriod(
-                    monthIndex = defaultPeriod.monthIndex,
-                    year = defaultPeriod.year,
-                    userMessage = application.getString(R.string.home_data_refreshed)
-                )
+            is MainAction.Reauthorize -> {
+                onTokenChanged(action.token)
+                reload.update { it + 1 }
+            }
+            is MainAction.ReceiptAdded -> {
+                updatePeriod(action.monthIndex, action.year)
                 selectTab(AppTab.HOME)
+            }
+            MainAction.Retry -> {
+                selectTab(AppTab.HOME)
+                reload.update { it + 1 }
             }
             MainAction.MessageShown -> {
                 _uiState.update { it.copy(userMessage = null) }
@@ -116,30 +122,6 @@ class MainViewModel(
         _uiState.update { current ->
             current.copy(currentTab = tab)
         }
-    }
-
-    private fun saveReceipt(action: MainAction.SaveReceipt) {
-        val today = Calendar.getInstance()
-        val id = UUID.randomUUID().toString()
-        val app = getApplication<Application>()
-        val receipt = Receipt(
-            id = id,
-            shopName = action.shopName,
-            shopAddress = "",
-            category = action.category,
-            dateText = receiptDateFormat().format(today.time),
-            monthIndex = today.get(Calendar.MONTH),
-            year = today.get(Calendar.YEAR),
-            items = listOf(ReceiptItem(id, app.getString(R.string.receipt_manual_total), 1, action.amountRub)),
-            photoUri = action.photoUri
-        )
-        if (!ReceiptRepository.addReceipt(receipt)) {
-            _uiState.update { it.copy(userMessage = app.getString(R.string.receipt_photo_save_error)) }
-            return
-        }
-
-        updatePeriod(receipt.monthIndex, receipt.year)
-        selectTab(AppTab.HOME)
     }
 
     private fun shiftMonth(delta: Int) {
@@ -164,26 +146,30 @@ class MainViewModel(
                 selectedMonthIndex = monthIndex,
                 selectedYear = year,
                 isMonthPickerVisible = false,
-                result = evaluateResult(monthIndex, year),
+                result = if (current.selectedMonthIndex == monthIndex && current.selectedYear == year) {
+                    current.result
+                } else MainResult.Loading,
                 userMessage = userMessage ?: current.userMessage
             )
         }
     }
 
-    private fun evaluateResult(monthIndex: Int, year: Int): MainResult {
-        return when (SelectedPeriod(monthIndex, year)) {
-            SelectedPeriod.demoLoading -> MainResult.Loading
-            SelectedPeriod.demoFailure -> MainResult.Error(R.string.home_demo_period_error)
-            else -> {
-                val monthReceipts = ReceiptRepository.receipts.value.filter {
-                    it.monthIndex == monthIndex && it.year == year
-                }
-                if (monthReceipts.isEmpty()) {
-                    MainResult.Empty
-                } else {
-                    val categories = calculateCategoryExpenses(monthReceipts)
-                    MainResult.Content(receipts = monthReceipts, categories = categories)
-                }
+    private suspend fun loadReceipts(period: SelectedPeriod) {
+        _uiState.update { it.copy(result = MainResult.Loading) }
+        val result = try {
+            val month = receipts.loadMonthReceipts(period)
+            if (month.isEmpty()) MainResult.Empty else MainResult.Content(month, calculateCategoryExpenses(month))
+        } catch (error: IOException) {
+            MainResult.Error((error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable)
+        }
+        _uiState.update { it.copy(result = result) }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val application = this[APPLICATION_KEY] as CheklyApplication
+                MainViewModel(createSavedStateHandle(), application.receipts, application::updateHistoryToken)
             }
         }
     }

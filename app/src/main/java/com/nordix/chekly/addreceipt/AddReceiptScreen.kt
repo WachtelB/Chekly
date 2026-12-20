@@ -1,5 +1,6 @@
 package com.nordix.chekly.addreceipt
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,35 +18,53 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.main.MainAction
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.history.components.HistoryTokenDialog
+import com.nordix.chekly.history.components.messageResource
+import com.nordix.chekly.history.components.rememberReceiptRetryEnabled
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
 internal fun AddReceiptScreenContainer(
-    visible: Boolean,
     onPermission: () -> Unit,
-    onSave: (MainAction.SaveReceipt) -> Unit,
+    onSaved: (Receipt) -> Unit,
     onCancel: () -> Unit,
-    viewModel: AddReceiptViewModel = viewModel()
+    viewModel: AddReceiptViewModel = viewModel(factory = AddReceiptViewModel.Factory)
 ) {
-    LaunchedEffect(visible) {
-        if (!visible) viewModel.reset()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cancel = {
+        viewModel.reset()
+        onCancel()
+    }
+    BackHandler(enabled = !state.isSaving, onBack = cancel)
+    LaunchedEffect(state.savedReceipt) {
+        state.savedReceipt?.let { receipt ->
+            viewModel.reset()
+            onSaved(receipt)
+        }
     }
 
-    if (visible) {
-        val state by viewModel.uiState.collectAsStateWithLifecycle()
-        AddReceiptScreen(
-            state = state,
-            onAction = viewModel::onAction,
-            onPermission = onPermission,
-            onSave = { viewModel.saveAction()?.let(onSave) },
-            onCancel = onCancel
+    var showTokenDialog by remember { mutableStateOf(false) }
+    AddReceiptScreen(state, viewModel::onAction, onPermission, viewModel::save, cancel) {
+        showTokenDialog = true
+    }
+    if (showTokenDialog) {
+        HistoryTokenDialog(
+            onConfirm = {
+                showTokenDialog = false
+                viewModel.updateToken(it)
+            },
+            onDismiss = { showTokenDialog = false }
         )
     }
 }
@@ -57,10 +76,11 @@ private fun AddReceiptScreen(
     onPermission: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
-    modifier: Modifier = Modifier
+    onSignIn: () -> Unit
 ) {
+    val retryEnabled = rememberReceiptRetryEnabled(state.saveError)
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -76,14 +96,16 @@ private fun AddReceiptScreen(
             onValueChange = { onAction(AddReceiptAction.ShopNameChanged(it)) },
             label = { Text(stringResource(R.string.receipt_shop)) },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            enabled = !state.isSaving
         )
         OutlinedTextField(
             value = state.category,
             onValueChange = { onAction(AddReceiptAction.CategoryChanged(it)) },
             label = { Text(stringResource(R.string.receipt_category)) },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            enabled = !state.isSaving
         )
         OutlinedTextField(
             value = state.amount,
@@ -91,24 +113,37 @@ private fun AddReceiptScreen(
             label = { Text(stringResource(R.string.receipt_amount)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true
+            singleLine = true,
+            enabled = !state.isSaving
         )
         ReceiptPhotoPicker(
             photoUri = state.photoUri,
             permissionDenied = state.photoPermissionDenied,
-            enabled = state.photoStep == ReceiptPhotoStep.Idle,
+            enabled = !state.isSaving && state.photoStep == ReceiptPhotoStep.Idle,
             onPickPhoto = onPermission,
             onRemovePhoto = { onAction(AddReceiptAction.RemovePhoto) }
         )
+        state.saveError?.let { error ->
+            Text(stringResource(error.messageResource()), color = MaterialTheme.colorScheme.error)
+            if (error == ReceiptRequestError.Unauthorized) {
+                OutlinedButton(onClick = onSignIn) {
+                    Text(stringResource(R.string.history_sign_in_again))
+                }
+            }
+        }
+        if (state.photoSaveError) {
+            Text(stringResource(R.string.receipt_photo_save_error), color = MaterialTheme.colorScheme.error)
+        }
         Button(
             onClick = onSave,
-            enabled = state.canSave,
+            enabled = state.canSave && retryEnabled && state.saveError != ReceiptRequestError.Unauthorized,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.receipt_save))
+            Text(stringResource(if (state.isSaving) R.string.receipt_creating else R.string.receipt_save))
         }
         OutlinedButton(
             onClick = onCancel,
+            enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.button_cancel))

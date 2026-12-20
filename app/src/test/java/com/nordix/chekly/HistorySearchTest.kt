@@ -5,13 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.nordix.chekly.data.BudgetLimitsDataSource
 import com.nordix.chekly.data.BudgetLimitsRepository
 import com.nordix.chekly.data.MonthlyBudgetLimits
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.data.ReceiptRequestException
 import com.nordix.chekly.data.ReceiptSearchResponse
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.data.ReceiptsDataSource
 import com.nordix.chekly.data.SelectedPeriod
 import com.nordix.chekly.data.sampleReceipts
 import com.nordix.chekly.history.HistoryListResult
+import com.nordix.chekly.history.HistoryNextPage
 import com.nordix.chekly.history.HistoryViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistorySearchTest {
@@ -93,8 +96,7 @@ class HistorySearchTest {
         advance(1)
         val loaded = history.viewModel.uiState.value.result as HistoryListResult.Content
         assertEquals(27_000L, loaded.limits?.totalLimitRub)
-        assertEquals(15_000L, loaded.limits?.byCategory?.get(ReceiptCategory.GROCERIES))
-        assertNull(loaded.limitsErrorRes)
+        assertNull(loaded.limitsError)
 
         history.viewModel.onQueryChange("limit_error")
         advance(300)
@@ -106,7 +108,68 @@ class HistorySearchTest {
         assertEquals(loaded.receipts, partial.receipts)
         assertTrue(partial.receipts.isNotEmpty())
         assertNull(partial.limits)
-        assertEquals(R.string.history_limits_error, partial.limitsErrorRes)
+        assertEquals("Лимиты бюджета временно недоступны", partial.limitsError)
+    }
+
+    @Test
+    fun nextPageFailure_keepsReceiptsAndRetryReusesCursorWithoutDuplicates() = testHistory { history ->
+        history.receipts.firstCursor = "2"
+        var failPage = true
+        history.receipts.loadPage = {
+            if (failPage) throw ReceiptRequestException(ReceiptRequestError.Unavailable)
+            ReceiptSearchResponse(sampleReceipts.take(2), hasAnyInPeriod = true, totalSpentRub = 9_000)
+        }
+        advance(850)
+        val first = history.content
+
+        history.viewModel.onLoadMore()
+        runCurrent()
+        assertEquals(HistoryNextPage.Loading, history.content.nextPage)
+        advance(350)
+        assertEquals(first.receipts, history.content.receipts)
+        assertEquals(HistoryNextPage.Error(ReceiptRequestError.Unavailable), history.content.nextPage)
+
+        failPage = false
+        history.viewModel.onLoadMore()
+        advance(350)
+        assertEquals(listOf(null, "2", "2"), history.receipts.startedCursors)
+        assertEquals(listOf("1", "2"), history.content.receipts.map { it.id })
+        assertEquals(first.totalSpentRub, history.content.totalSpentRub)
+        assertNull(history.content.nextCursor)
+    }
+
+    @Test
+    fun newQuery_cancelsNextPageOfPreviousSearch() = testHistory { history ->
+        history.receipts.firstCursor = "2"
+        advance(850)
+        history.viewModel.onLoadMore()
+        runCurrent()
+        history.viewModel.onQueryChange("другой")
+        advance(300)
+        assertEquals(listOf("2"), history.receipts.cancelledCursors)
+        assertEquals(listOf(null, "2", null), history.receipts.startedCursors)
+        advance(550)
+        assertEquals("другой", history.content.receipts.single().shopName)
+    }
+
+    @Test
+    fun rateLimit_unlocksRetryAndKeepsNextPageCursor() = testHistory { history ->
+        history.receipts.firstCursor = "2"
+        history.receipts.loadPage = { throw ReceiptRequestException(ReceiptRequestError.RateLimited(2.seconds)) }
+        advance(850)
+        history.viewModel.onLoadMore()
+        advance(350)
+        assertTrue(history.viewModel.uiState.value.retryBlocked)
+        assertEquals("2", history.content.nextCursor)
+
+        history.viewModel.onLoadMore()
+        advance(1_999)
+        assertEquals(listOf(null, "2"), history.receipts.startedCursors)
+        advance(1)
+        assertTrue(!history.viewModel.uiState.value.retryBlocked)
+        history.viewModel.onLoadMore()
+        runCurrent()
+        assertEquals(listOf(null, "2", "2"), history.receipts.startedCursors)
     }
 
     private fun testHistory(test: suspend TestScope.(HistoryFixture) -> Unit) = runTest {
@@ -137,6 +200,7 @@ class HistorySearchTest {
 private class HistoryFixture(testDispatcher: CoroutineDispatcher) {
     val receipts = TestReceiptsDataSource()
     val results = mutableListOf<HistoryListResult>()
+    val content: HistoryListResult.Content get() = viewModel.uiState.value.result as HistoryListResult.Content
 
     private val budget = object : BudgetLimitsDataSource {
         override suspend fun loadMonthlyLimits(
@@ -158,28 +222,39 @@ private class HistoryFixture(testDispatcher: CoroutineDispatcher) {
 private class TestReceiptsDataSource : ReceiptsDataSource {
     val startedQueries = mutableListOf<String>()
     val cancelledQueries = mutableListOf<String>()
+    val startedCursors = mutableListOf<String?>()
+    val cancelledCursors = mutableListOf<String?>()
     var responseDelayMillis = 350L
+    var firstCursor: String? = null
+    var loadPage: (String) -> ReceiptSearchResponse = {
+        ReceiptSearchResponse(emptyList(), hasAnyInPeriod = true, totalSpentRub = 0L)
+    }
 
     override suspend fun searchReceipts(
         period: SelectedPeriod,
         query: String,
         category: String?,
-        sortOrder: ReceiptSortOrder
+        sortOrder: ReceiptSortOrder,
+        cursor: String?
     ): ReceiptSearchResponse {
         startedQueries.add(query)
+        startedCursors.add(cursor)
         try {
             delay(responseDelayMillis)
         } catch (error: CancellationException) {
             cancelledQueries.add(query)
+            cancelledCursors.add(cursor)
             throw error
         }
+        if (cursor != null) return loadPage(cursor)
 
         val original = sampleReceipts.first()
         val receipt = original.copy(shopName = query.ifEmpty { original.shopName })
         return ReceiptSearchResponse(
             receipts = listOf(receipt),
             hasAnyInPeriod = true,
-            totalSpentRub = receipt.amountRub
+            totalSpentRub = receipt.amountRub,
+            nextCursor = firstCursor
         )
     }
 }

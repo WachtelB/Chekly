@@ -28,16 +28,17 @@ import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 private const val MAX_PHOTO_EDGE = 1280
 private const val MAX_VIEWER_PHOTO_EDGE = 3200
 
 @Composable
-internal fun ReceiptPhoto(photoUri: String, modifier: Modifier = Modifier) {
+internal fun ReceiptPhoto(photoUri: String, modifier: Modifier = Modifier, revision: Long = 0L) {
     val resolver = LocalContext.current.contentResolver
     var showViewer by rememberSaveable(photoUri) { mutableStateOf(false) }
-    val preview by produceState<PhotoPreview>(PhotoPreview.Loading, photoUri) {
+    val preview by produceState<PhotoPreview>(PhotoPreview.Loading, photoUri, revision) {
         value = PhotoPreview.Loading
         val bitmap = withContext(Dispatchers.IO) { resolver.readPhoto(Uri.parse(photoUri), MAX_PHOTO_EDGE) }
         value = bitmap?.let { PhotoPreview.Available(it) } ?: PhotoPreview.Unavailable
@@ -62,7 +63,7 @@ internal fun ReceiptPhoto(photoUri: String, modifier: Modifier = Modifier) {
                 )
             )
             if (showViewer) {
-                val photo by produceState(result.bitmap, photoUri) {
+                val photo by produceState(result.bitmap, photoUri, revision) {
                     val fullPhoto = withContext(Dispatchers.IO) {
                         resolver.readPhoto(Uri.parse(photoUri), MAX_VIEWER_PHOTO_EDGE)
                     }
@@ -82,7 +83,12 @@ private sealed interface PhotoPreview {
 
 private fun ContentResolver.readPhoto(uri: Uri, maxEdge: Int): Bitmap? = try {
     if (Build.VERSION.SDK_INT >= 28) {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(this, uri)) { decoder, info, _ ->
+        val source = if (uri.scheme == ContentResolver.SCHEME_FILE) {
+            ImageDecoder.createSource(File(checkNotNull(uri.path)))
+        } else {
+            ImageDecoder.createSource(this, uri)
+        }
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxEdge))
         }
     } else {

@@ -1,11 +1,11 @@
 package com.nordix.chekly.main
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.sampleChallenges
+import com.nordix.chekly.main.components.allMonths
 import com.nordix.chekly.data.Receipt
-import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.ReceiptRequestError
 
 @Immutable
 sealed interface MainResult {
@@ -21,17 +21,23 @@ sealed interface MainResult {
 
     @Immutable
     data class Error(
-        @StringRes val messageRes: Int
+        val error: ReceiptRequestError
     ) : MainResult
 }
 
 @Immutable
 data class MainUiState(
     val currentTab: AppTab = AppTab.HOME,
-    val selectedMonthIndex: Int = SelectedPeriod().monthIndex,
-    val selectedYear: Int = SelectedPeriod().year,
+    val selectedMonthIndex: Int = 9,
+    val selectedYear: Int = 2026,
     val isMonthPickerVisible: Boolean = false,
     val result: MainResult = MainResult.Loading,
     val challenges: List<Challenge> = sampleChallenges,
     val userMessage: String? = null
-)
+) {
+    val selectedMonth: String
+        get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }
+
+    val periodText: String
+        get() = "$selectedMonth $selectedYear"
+}

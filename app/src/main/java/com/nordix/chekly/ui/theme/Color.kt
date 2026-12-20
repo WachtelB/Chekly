@@ -37,4 +37,5 @@ object CategoryColors {
     val Transport = Color(0xFF7CB2A2)
     val Cafes = Color(0xFFDFAC74)
     val Entertainment = Color(0xFFB49FCC)
+    val Other = Color(0xFF8393A8)
 }

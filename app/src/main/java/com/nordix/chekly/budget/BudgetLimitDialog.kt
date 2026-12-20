@@ -58,7 +58,7 @@ internal fun BudgetLimitDialog(editor: BudgetLimitEditor, onAction: (BudgetActio
                     supportingText = error?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-                if (!editor.canSelectCategory) {
+                if (editor.canRemove) {
                     TextButton(
                         onClick = { onAction(BudgetAction.RemoveLimit) },
                         enabled = !editor.isSaving

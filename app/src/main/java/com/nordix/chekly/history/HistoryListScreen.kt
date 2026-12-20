@@ -16,6 +16,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,16 +26,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
 import com.nordix.chekly.history.components.BudgetLimitsCard
+import com.nordix.chekly.history.components.HistoryPageFooter
 import com.nordix.chekly.history.components.HistorySortMenu
+import com.nordix.chekly.history.components.HistoryTokenDialog
+import com.nordix.chekly.history.components.messageResource
 import com.nordix.chekly.main.MainAction
-import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.main.components.CheklySearchField
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
-import com.nordix.chekly.main.components.monthName
 import com.nordix.chekly.main.states.EmptyStateView
 import com.nordix.chekly.main.states.ErrorStateView
 import com.nordix.chekly.main.states.LoadingStateView
@@ -43,7 +47,7 @@ fun HistoryListScreenContainer(
     onReceiptClick: (String) -> Unit,
     onMainAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HistoryViewModel = viewModel()
+    viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryListScreen(
@@ -53,6 +57,8 @@ fun HistoryListScreenContainer(
         onSortOrderChange = viewModel::onSortOrderChange,
         onResetFilters = viewModel::onResetFilters,
         onRetry = viewModel::onRetry,
+        onLoadMore = viewModel::onLoadMore,
+        onReauthorize = viewModel::onReauthorize,
         onAddReceiptClick = { onMainAction(MainAction.AddReceiptClick) },
         onReceiptClick = onReceiptClick,
         onPrevMonthClick = { onMainAction(MainAction.PrevMonthClick) },
@@ -71,6 +77,8 @@ fun HistoryListScreen(
     onSortOrderChange: (ReceiptSortOrder) -> Unit,
     onResetFilters: () -> Unit,
     onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onReauthorize: (String) -> Unit,
     onAddReceiptClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onPrevMonthClick: () -> Unit,
@@ -79,10 +87,20 @@ fun HistoryListScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedMonthName = monthName(state.selectedMonthIndex)
+    var showTokenDialog by remember { mutableStateOf(false) }
+    if (showTokenDialog) {
+        HistoryTokenDialog(
+            onConfirm = { token ->
+                showTokenDialog = false
+                onReauthorize(token)
+            },
+            onDismiss = { showTokenDialog = false }
+        )
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
-            periodText = stringResource(R.string.period_month_year, selectedMonthName, state.selectedYear),
+            periodText = state.periodText,
             onPrevClick = onPrevMonthClick,
             onNextClick = onNextMonthClick,
             onProfileClick = onProfileClick,
@@ -114,6 +132,7 @@ fun HistoryListScreen(
 
             item {
                 HistoryCategoryFilters(
+                    categories = state.availableCategories,
                     selectedCategory = state.selectedCategory,
                     onCategorySelect = onCategorySelect
                 )
@@ -130,15 +149,17 @@ fun HistoryListScreen(
             when (val result = state.result) {
                 HistoryListResult.Loading -> item { LoadingStateView() }
                 is HistoryListResult.Error -> item {
+                    val requiresToken = result.error == ReceiptRequestError.Unauthorized
                     ErrorStateView(
-                        message = stringResource(result.messageRes),
-                        buttonText = stringResource(R.string.button_retry),
-                        onRetryClick = onRetry
+                        message = stringResource(result.error.messageResource()),
+                        buttonText = stringResource(if (requiresToken) R.string.history_sign_in_again else R.string.button_retry),
+                        buttonEnabled = !state.retryBlocked,
+                        onRetryClick = if (requiresToken) ({ showTokenDialog = true }) else onRetry
                     )
                 }
                 HistoryListResult.Empty -> item {
                     EmptyStateView(
-                        monthName = selectedMonthName,
+                        monthName = state.selectedMonth,
                         year = state.selectedYear,
                         onAddReceiptClick = onAddReceiptClick,
                         modifier = itemPadding
@@ -152,7 +173,7 @@ fun HistoryListScreen(
                         BudgetLimitsCard(
                             totalSpentRub = result.totalSpentRub,
                             limits = result.limits,
-                            limitsErrorRes = result.limitsErrorRes,
+                            limitsError = result.limitsError,
                             selectedCategory = state.selectedCategory,
                             onRetry = onRetry,
                             modifier = itemPadding
@@ -164,6 +185,17 @@ fun HistoryListScreen(
                             modifier = itemPadding.clickable { onReceiptClick(receipt.id) }
                         )
                     }
+                    if (result.nextCursor != null) {
+                        item {
+                            HistoryPageFooter(
+                                state = result.nextPage,
+                                retryBlocked = state.retryBlocked,
+                                onLoadMore = onLoadMore,
+                                onSignIn = { showTokenDialog = true },
+                                modifier = itemPadding
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -172,6 +204,7 @@ fun HistoryListScreen(
 
 @Composable
 private fun HistoryCategoryFilters(
+    categories: List<String>,
     selectedCategory: String?,
     onCategorySelect: (String?) -> Unit
 ) {
@@ -187,11 +220,11 @@ private fun HistoryCategoryFilters(
                 label = { Text(stringResource(R.string.button_see_all)) }
             )
         }
-        items(ReceiptCategory.entries) { category ->
+        items(categories) { category ->
             FilterChip(
-                selected = selectedCategory == category.storedName,
-                onClick = { onCategorySelect(category.storedName) },
-                label = { Text(stringResource(category.nameRes)) }
+                selected = selectedCategory == category,
+                onClick = { onCategorySelect(category) },
+                label = { Text(category) }
             )
         }
     }
@@ -204,9 +237,7 @@ private fun EmptySearchView(
 ) {
     val message = when {
         result.query.isNotBlank() -> stringResource(R.string.history_no_matches_query, result.query)
-        result.selectedCategory != null -> {
-            stringResource(R.string.history_no_matches_category, categoryLabel(result.selectedCategory))
-        }
+        result.selectedCategory != null -> stringResource(R.string.history_no_matches_category, result.selectedCategory)
         else -> stringResource(R.string.history_no_matches)
     }
     Column(

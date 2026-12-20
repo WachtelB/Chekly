@@ -3,6 +3,7 @@ package com.nordix.chekly.budget
 import com.nordix.chekly.data.MonthlyBudgetLimits
 import com.nordix.chekly.data.Receipt
 import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.SelectedPeriod
 import com.nordix.chekly.data.receiptDateFormat
 import java.text.ParsePosition
@@ -15,9 +16,11 @@ internal data class BudgetUiState(
     val weekIndex: Int = 0,
     val weekCount: Int = 0,
     val totalSpentRub: Long = 0L,
-    val spentByCategory: Map<String, Long> = emptyMap(),
+    val spentByCategory: Map<ReceiptCategory, Long> = emptyMap(),
     val limits: MonthlyBudgetLimits = MonthlyBudgetLimits(0L, emptyMap()),
-    val editor: BudgetLimitEditor? = null
+    val editor: BudgetLimitEditor? = null,
+    val isLoading: Boolean = false,
+    val loadError: ReceiptRequestError? = null
 )
 
 internal fun budgetOverview(
@@ -84,7 +87,7 @@ private fun summarizeBudget(
     period = period,
     range = range,
     totalSpentRub = receipts.sumOf { it.amountRub },
-    spentByCategory = receipts.groupBy { it.category }.mapValues { (_, categoryReceipts) ->
+    spentByCategory = receipts.groupBy { ReceiptCategory.forReceipt(it.category) }.mapValues { (_, categoryReceipts) ->
         categoryReceipts.sumOf { it.amountRub }
     },
     limits = limits

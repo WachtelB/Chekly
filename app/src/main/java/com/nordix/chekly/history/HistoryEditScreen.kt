@@ -1,8 +1,6 @@
 package com.nordix.chekly.history
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +40,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
-import com.nordix.chekly.data.ReceiptCategory
-import androidx.compose.ui.unit.dp
-import com.nordix.chekly.addreceipt.ReceiptPhotoPicker
-import com.nordix.chekly.main.states.ErrorStateView
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.history.components.ReceiptEditFeedback
+import com.nordix.chekly.history.components.ReceiptEditPhotoSection
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
+import com.nordix.chekly.history.components.rememberReceiptRetryEnabled
+import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
@@ -54,42 +54,53 @@ fun ReceiptEditScreenContainer(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val viewModel: ReceiptEditViewModel = viewModel(key = "edit_$receiptId")
-    viewModel.init(receiptId)
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { viewModel.onPhotoChange(receiptId, it.toString()) }
+    val viewModel: ReceiptEditViewModel = viewModel(key = "edit_$receiptId", factory = ReceiptEditViewModel.Factory)
+    LaunchedEffect(receiptId) { viewModel.openReceipt(receiptId) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = when (val result = uiState) {
+        ReceiptEditUiState.Loading -> {
+            LoadingStateView(modifier)
+            return
+        }
+        is ReceiptEditUiState.LoadError -> {
+            ReceiptLoadErrorView(
+                error = result.error,
+                onRetry = { viewModel.loadReceipt(receiptId) },
+                onTokenChanged = viewModel::updateToken,
+                onBack = onBack,
+                modifier = modifier
+            )
+            return
+        }
+        is ReceiptEditUiState.Ready -> result
     }
+
+    val draft = state.draft
+    val busy = state.save.isBusy
+    val saveError = (state.save as? ReceiptSaveState.Failed)?.error
+    val retryEnabled = rememberReceiptRetryEnabled(saveError)
+    val save = { viewModel.saveReceipt(onBack) }
 
     var showExitDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = state.hasUnsavedChanges) {
-        showExitDialog = true
-    }
-
-    if (!state.receiptFound) {
-        ErrorStateView(
-            message = stringResource(R.string.receipt_edit_missing),
-            onRetryClick = onBack,
-            modifier = modifier
-        )
-        return
+    BackHandler(enabled = state.hasUnsavedChanges || busy) {
+        if (!busy) showExitDialog = true
     }
 
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text(stringResource(R.string.receipt_edit_discard_title)) },
-            text = { Text(stringResource(R.string.receipt_edit_discard_message)) },
+            title = { Text("Выйти без сохранения?") },
+            text = { Text("Введённые изменения чека будут потеряны.") },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
-                    viewModel.discardDraft(receiptId)
+                    viewModel.discardDraft()
                     onBack()
-                }) { Text(stringResource(R.string.button_leave)) }
+                }) { Text("Выйти") }
             },
             dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.button_stay)) }
+                TextButton(onClick = { showExitDialog = false }) { Text("Остаться") }
             }
         )
     }
@@ -102,52 +113,47 @@ fun ReceiptEditScreenContainer(
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
     ) {
         Text(
-            text = stringResource(R.string.receipt_edit_title),
+            text = "Редактирование чека",
             style = MaterialTheme.typography.headlineSmall
         )
 
+        ReceiptEditPhotoSection(state.photoUri, !busy, viewModel::onPhotoChange)
+
         OutlinedTextField(
-            value = state.shopName,
-            onValueChange = { viewModel.onShopNameChange(receiptId, it) },
-            label = { Text(stringResource(R.string.receipt_shop)) },
+            value = draft.shopName,
+            onValueChange = viewModel::onShopNameChange,
+            enabled = !busy,
+            label = { Text("Магазин") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
 
         OutlinedTextField(
-            value = state.shopAddress,
-            onValueChange = { viewModel.onAddressChange(receiptId, it) },
-            label = { Text(stringResource(R.string.receipt_shop_address)) },
+            value = draft.shopAddress,
+            onValueChange = viewModel::onAddressChange,
+            enabled = !busy,
+            label = { Text("Адрес магазина") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
 
         OutlinedTextField(
-            value = state.category,
-            onValueChange = { viewModel.onCategoryChange(receiptId, it) },
-            label = {
-                val categories = ReceiptCategory.entries.map { stringResource(it.nameRes) }
-                Text(stringResource(R.string.receipt_category_options, categories.joinToString()))
-            },
+            value = draft.category,
+            onValueChange = viewModel::onCategoryChange,
+            enabled = !busy,
+            label = { Text("Категория (Продукты, Кафе, Транспорт, Развлечения)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
-        )
-
-        state.photoUri?.let { ReceiptPhoto(it, Modifier.heightIn(max = 160.dp)) }
-        ReceiptPhotoPicker(
-            photoUri = state.photoUri,
-            onPickPhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onRemovePhoto = { viewModel.onPhotoChange(receiptId, null) }
         )
 
         HorizontalDivider()
 
         Text(
-            text = stringResource(R.string.receipt_item_count, state.items.size),
+            text = "Позиции в чеке (${draft.items.size}):",
             style = MaterialTheme.typography.titleMedium
         )
 
-        state.items.forEachIndexed { index, item ->
+        draft.items.forEachIndexed { index, item ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
@@ -163,15 +169,15 @@ fun ReceiptEditScreenContainer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = stringResource(R.string.receipt_item_number, index + 1),
+                            text = "Позиция #${index + 1}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        if (state.items.size > 1) {
-                            IconButton(onClick = { viewModel.onRemoveItem(receiptId, item.id) }) {
+                        if (draft.items.size > 1) {
+                            IconButton(onClick = { viewModel.onRemoveItem(item.id) }, enabled = !busy) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.receipt_delete_item),
+                                    contentDescription = "Удалить позицию",
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -181,9 +187,10 @@ fun ReceiptEditScreenContainer(
                     OutlinedTextField(
                         value = item.name,
                         onValueChange = {
-                            viewModel.onItemChange(receiptId, item.id, it, item.quantityText, item.priceText)
+                            viewModel.onItemChange(item.id, it, item.quantityText, item.priceText)
                         },
-                        label = { Text(stringResource(R.string.receipt_item_name)) },
+                        enabled = !busy,
+                        label = { Text("Название товара") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -195,9 +202,10 @@ fun ReceiptEditScreenContainer(
                         OutlinedTextField(
                             value = item.quantityText,
                             onValueChange = {
-                                viewModel.onItemChange(receiptId, item.id, item.name, it, item.priceText)
+                                viewModel.onItemChange(item.id, item.name, it, item.priceText)
                             },
-                            label = { Text(stringResource(R.string.receipt_item_quantity)) },
+                            enabled = !busy,
+                            label = { Text("Кол-во (шт.)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -205,9 +213,10 @@ fun ReceiptEditScreenContainer(
                         OutlinedTextField(
                             value = item.priceText,
                             onValueChange = {
-                                viewModel.onItemChange(receiptId, item.id, item.name, item.quantityText, it)
+                                viewModel.onItemChange(item.id, item.name, item.quantityText, it)
                             },
-                            label = { Text(stringResource(R.string.receipt_item_price)) },
+                            enabled = !busy,
+                            label = { Text("Цена за 1 шт. (₽)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.3f),
                             singleLine = true
@@ -215,7 +224,7 @@ fun ReceiptEditScreenContainer(
                     }
 
                     Text(
-                        text = stringResource(R.string.receipt_item_subtotal, item.subtotalRub),
+                        text = "Сумма: ${item.subtotalRub} ₽",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -224,12 +233,13 @@ fun ReceiptEditScreenContainer(
         }
 
         OutlinedButton(
-            onClick = { viewModel.onAddItem(receiptId) },
+            onClick = viewModel::onAddItem,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(
-                text = stringResource(R.string.receipt_add_item),
+                text = "Добавить позицию",
                 modifier = Modifier.padding(start = CheklyDimens.SpacingSmall)
             )
         }
@@ -241,17 +251,15 @@ fun ReceiptEditScreenContainer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.receipt_total), style = MaterialTheme.typography.titleLarge)
+            Text(text = "ИТОГО:", style = MaterialTheme.typography.titleLarge)
             Text(
-                text = stringResource(R.string.receipt_price_format, state.totalAmountRub),
+                text = "${draft.totalAmountRub} ₽",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
-        state.errorRes?.let { error ->
-            Text(text = stringResource(error), color = MaterialTheme.colorScheme.error)
-        }
+        ReceiptEditFeedback(state.save, viewModel, save)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -261,15 +269,18 @@ fun ReceiptEditScreenContainer(
                 onClick = {
                     if (state.hasUnsavedChanges) showExitDialog = true else onBack()
                 },
+                enabled = !busy,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.button_cancel))
+                Text("Отмена")
             }
             Button(
-                onClick = { viewModel.saveReceipt(receiptId, onSaved = onBack) },
+                onClick = save,
+                enabled = !busy && retryEnabled && state.save !is ReceiptSaveState.Conflict &&
+                    saveError != ReceiptRequestError.Unauthorized && saveError != ReceiptRequestError.NotFound,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.button_save))
+                Text(if (saveError == null) "Сохранить" else stringResource(R.string.button_retry))
             }
         }
 

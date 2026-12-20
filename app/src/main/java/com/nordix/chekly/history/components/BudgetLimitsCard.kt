@@ -1,6 +1,5 @@
 package com.nordix.chekly.history.components
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,19 +24,19 @@ import java.text.NumberFormat
 internal fun BudgetLimitsCard(
     totalSpentRub: Long,
     limits: MonthlyBudgetLimits?,
-    @StringRes limitsErrorRes: Int?,
+    limitsError: String?,
     selectedCategory: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (limitsErrorRes != null) {
+    if (limitsError != null) {
         Card(
             modifier = modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         ) {
             Column(modifier = Modifier.padding(CheklyDimens.SpacingMedium)) {
                 Text(
-                    text = stringResource(limitsErrorRes),
+                    text = limitsError,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 TextButton(
@@ -54,17 +53,15 @@ internal fun BudgetLimitsCard(
     }
     if (limits == null) return
 
-    val category = selectedCategory?.let(ReceiptCategory::fromStoredName)
     val limitRub = if (selectedCategory == null) {
         limits.totalLimitRub
     } else {
-        category?.let { limits.byCategory[it] }
+        ReceiptCategory.fromStoredName(selectedCategory)?.let { limits.byCategory[it] }
     }
     val title = if (selectedCategory == null) {
         stringResource(R.string.history_budget_month)
     } else {
-        val name = category?.let { stringResource(it.nameRes) } ?: selectedCategory
-        stringResource(R.string.history_budget_category, name)
+        stringResource(R.string.history_budget_category, selectedCategory)
     }
 
     Card(modifier = modifier.fillMaxWidth()) {

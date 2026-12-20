@@ -11,6 +11,7 @@ internal data class BudgetLimitEditor(
     val category: ReceiptCategory,
     val amount: String,
     val canSelectCategory: Boolean,
+    val canRemove: Boolean = false,
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null
 )

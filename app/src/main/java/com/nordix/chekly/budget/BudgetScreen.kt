@@ -32,14 +32,16 @@ import com.nordix.chekly.R
 import com.nordix.chekly.data.ReceiptCategory
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.TopHeaderBar
-import com.nordix.chekly.main.components.monthName
+import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
+import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
 internal fun BudgetScreenContainer(
     onBack: () -> Unit,
     onMainAction: (MainAction) -> Unit,
-    viewModel: BudgetViewModel = viewModel()
+    viewModel: BudgetViewModel = viewModel(factory = BudgetViewModel.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = state.editor == null, onBack = onBack)
@@ -48,7 +50,7 @@ internal fun BudgetScreenContainer(
         TopHeaderBar(
             periodText = stringResource(
                 R.string.period_month_year,
-                monthName(state.period.monthIndex),
+                allMonths[state.period.monthIndex],
                 state.period.year
             ),
             onPrevClick = { onMainAction(MainAction.PrevMonthClick) },
@@ -56,7 +58,18 @@ internal fun BudgetScreenContainer(
             onProfileClick = { onMainAction(MainAction.ProfileClick) },
             onPeriodClick = { onMainAction(MainAction.OpenMonthPicker) }
         )
-        BudgetScreen(state, viewModel::onAction)
+        val error = state.loadError
+        when {
+            error != null -> {
+                BudgetPeriodSelector(state, viewModel::onAction)
+                ReceiptLoadErrorView(error, viewModel::retry, viewModel::updateToken, onBack)
+            }
+            state.isLoading -> {
+                BudgetPeriodSelector(state, viewModel::onAction)
+                LoadingStateView()
+            }
+            else -> BudgetScreen(state, viewModel::onAction)
+        }
     }
     state.editor?.let { BudgetLimitDialog(it, viewModel::onAction) }
 }
@@ -100,12 +113,14 @@ private fun BudgetScreen(
                 )
             }
         }
-        val categories = ReceiptCategory.entries.filter { it in state.limits.byCategory }
+        val categories = ReceiptCategory.entries.filter {
+            it == ReceiptCategory.OTHER || it in state.limits.byCategory || it in state.spentByCategory
+        }
         items(categories, key = { it.name }) { category ->
             CategoryBudgetRow(
                 category = category,
-                spent = state.spentByCategory[category.storedName] ?: 0L,
-                limit = state.limits.byCategory.getValue(category),
+                spent = state.spentByCategory[category] ?: 0L,
+                limit = state.limits.byCategory[category],
                 onEdit = if (state.range == BudgetRange.MONTH) {
                     { onAction(BudgetAction.EditLimit(category)) }
                 } else null

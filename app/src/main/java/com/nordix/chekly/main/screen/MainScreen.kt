@@ -29,9 +29,9 @@ import com.nordix.chekly.main.calculateCategoryExpenses
 import com.nordix.chekly.main.components.MonthlySummaryCard
 import com.nordix.chekly.main.components.ReceiptCard
 import com.nordix.chekly.main.components.TopHeaderBar
-import com.nordix.chekly.main.components.monthName
 import com.nordix.chekly.main.states.EmptyStateView
-import com.nordix.chekly.main.states.ErrorStateView
+import com.nordix.chekly.data.ReceiptRequestError
+import com.nordix.chekly.history.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.states.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 import com.nordix.chekly.ui.theme.CheklyTheme
@@ -44,12 +44,11 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val fontScale = LocalConfiguration.current.fontScale
-    val isLargeFont = fontScale >= CheklyDimens.LargeFontScale
+    val isLargeFont = fontScale >= 1.5f
 
-    val selectedMonthName = monthName(state.selectedMonthIndex)
     Column(modifier = modifier.fillMaxSize()) {
         TopHeaderBar(
-            periodText = stringResource(R.string.period_month_year, selectedMonthName, state.selectedYear),
+            periodText = state.periodText,
             onPrevClick = { onAction(MainAction.PrevMonthClick) },
             onNextClick = { onAction(MainAction.NextMonthClick) },
             onProfileClick = { onAction(MainAction.ProfileClick) },
@@ -61,9 +60,11 @@ fun MainScreen(
                 LoadingStateView()
             }
             is MainResult.Error -> {
-                ErrorStateView(
-                    message = stringResource(result.messageRes),
-                    onRetryClick = { onAction(MainAction.Retry) }
+                ReceiptLoadErrorView(
+                    error = result.error,
+                    onRetry = { onAction(MainAction.Retry) },
+                    onTokenChanged = { onAction(MainAction.Reauthorize(it)) },
+                    onBack = { onAction(MainAction.SeeAllClick) }
                 )
             }
             MainResult.Empty -> {
@@ -73,7 +74,7 @@ fun MainScreen(
                 ) {
                     item {
                         EmptyStateView(
-                            monthName = selectedMonthName,
+                            monthName = state.selectedMonth,
                             year = state.selectedYear,
                             onAddReceiptClick = { onAction(MainAction.AddReceiptClick) }
                         )
@@ -177,9 +178,7 @@ private fun MainScreenErrorPreview() {
             state = MainUiState(
                 selectedMonthIndex = 7,
                 selectedYear = 2026,
-                result = MainResult.Error(
-                    messageRes = R.string.home_demo_period_error
-                )
+                result = MainResult.Error(ReceiptRequestError.Unavailable)
             ),
             onAction = {}
         )

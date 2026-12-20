@@ -28,7 +28,8 @@ fun ErrorStateView(
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
     message: String = stringResource(R.string.state_error_subtitle),
-    buttonText: String = stringResource(R.string.button_back_home)
+    buttonText: String = stringResource(R.string.button_back_home),
+    buttonEnabled: Boolean = true
 ) {
     Box(
         modifier = modifier
@@ -61,6 +62,7 @@ fun ErrorStateView(
             )
             Button(
                 onClick = onRetryClick,
+                enabled = buttonEnabled,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.heightIn(min = CheklyDimens.MinTouchTarget)
             ) {

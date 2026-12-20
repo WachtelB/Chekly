@@ -1,34 +1,27 @@
 package com.nordix.chekly.history
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
+import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptRequestError
 
 @Immutable
-@Serializable
-data class EditableReceiptItem(
-    val id: String,
-    val name: String,
-    val quantityText: String,
-    val priceText: String
-) {
-    val subtotalRub: Long
-        get() = (quantityText.toIntOrNull()?.coerceAtLeast(0) ?: 0) *
-                (priceText.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
-}
+internal sealed interface ReceiptEditUiState {
+    data object Loading : ReceiptEditUiState
+    data class LoadError(val error: ReceiptRequestError) : ReceiptEditUiState
 
-@Immutable
-data class ReceiptEditUiState(
-    val receiptFound: Boolean = true,
-    val shopName: String = "",
-    val shopAddress: String = "",
-    val category: String = "",
-    val dateText: String = "",
-    val items: List<EditableReceiptItem> = emptyList(),
-    val photoUri: String? = null,
-    val hasUnsavedChanges: Boolean = false,
-    @StringRes val errorRes: Int? = null
-) {
-    val totalAmountRub: Long
-        get() = items.sumOf { it.subtotalRub }
+    data class Ready(
+        val receipt: Receipt,
+        val draft: ReceiptDraft,
+        val save: ReceiptSaveState = ReceiptSaveState.Idle,
+        val savedPhotoUri: String? = null
+    ) : ReceiptEditUiState {
+        val hasUnsavedChanges: Boolean get() = draft != receipt.toDraft()
+
+        val photoUri: String?
+            get() = when (val change = draft.photoChange) {
+                ReceiptPhotoChange.Unchanged -> savedPhotoUri
+                ReceiptPhotoChange.Remove -> null
+                is ReceiptPhotoChange.Replace -> change.uri
+            }
+    }
 }

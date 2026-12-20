@@ -1,11 +1,12 @@
 package com.nordix.chekly.history
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.nordix.chekly.data.MonthlyBudgetLimits
 import com.nordix.chekly.data.Receipt
+import com.nordix.chekly.data.ReceiptRequestError
 import com.nordix.chekly.data.ReceiptSortOrder
-import com.nordix.chekly.data.SelectedPeriod
+import com.nordix.chekly.data.ReceiptCategory
+import com.nordix.chekly.main.components.allMonths
 
 @Immutable
 sealed interface HistoryListResult {
@@ -16,7 +17,9 @@ sealed interface HistoryListResult {
         val receipts: List<Receipt>,
         val totalSpentRub: Long,
         val limits: MonthlyBudgetLimits?,
-        @StringRes val limitsErrorRes: Int?
+        val limitsError: String?,
+        val nextCursor: String? = null,
+        val nextPage: HistoryNextPage = HistoryNextPage.Idle
     ) : HistoryListResult
 
     data object Empty : HistoryListResult
@@ -28,7 +31,14 @@ sealed interface HistoryListResult {
     ) : HistoryListResult
 
     @Immutable
-    data class Error(@StringRes val messageRes: Int) : HistoryListResult
+    data class Error(val error: ReceiptRequestError) : HistoryListResult
+}
+
+@Immutable
+sealed interface HistoryNextPage {
+    data object Idle : HistoryNextPage
+    data object Loading : HistoryNextPage
+    data class Error(val error: ReceiptRequestError) : HistoryNextPage
 }
 
 @Immutable
@@ -36,7 +46,15 @@ data class HistoryUiState(
     val query: String = "",
     val selectedCategory: String? = null,
     val sortOrder: ReceiptSortOrder = ReceiptSortOrder.BY_DATE_DESC,
-    val selectedMonthIndex: Int = SelectedPeriod().monthIndex,
-    val selectedYear: Int = SelectedPeriod().year,
-    val result: HistoryListResult = HistoryListResult.Loading
-)
+    val selectedMonthIndex: Int = 9,
+    val selectedYear: Int = 2026,
+    val availableCategories: List<String> = ReceiptCategory.entries.map { it.storedName },
+    val result: HistoryListResult = HistoryListResult.Loading,
+    val retryBlocked: Boolean = false
+) {
+    val selectedMonth: String
+        get() = allMonths.getOrElse(selectedMonthIndex) { allMonths.first() }
+
+    val periodText: String
+        get() = "$selectedMonth $selectedYear"
+}

@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal class ReceiptPhotoRequests(private val activity: ComponentActivity) {
-    private val viewModel by activity.viewModels<AddReceiptViewModel>()
+    private val viewModel by activity.viewModels<AddReceiptViewModel> { AddReceiptViewModel.Factory }
 
     private val permissions = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED)
