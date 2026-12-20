@@ -171,4 +171,5 @@
     <string name="receipt_sync_conflict">Изменения сохранены на устройстве. Серверную версию не удалось синхронизировать.</string>
     <string name="history_sync_pending">Есть чеки, ожидающие синхронизации.</string>
     <string name="history_sync_conflict">Некоторые изменения сохранены только на устройстве из-за конфликта с сервером.</string>
+    <string name="history_clear_search">Очистить поиск</string>
 </resources>
