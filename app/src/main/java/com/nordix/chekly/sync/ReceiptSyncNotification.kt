@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.nordix.chekly.MainActivity
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.sync.ReceiptBudgetCheck
 
 private const val SYNC_CHANNEL_ID = "receipt_sync_budget"
@@ -33,12 +34,12 @@ internal fun showReceiptSyncNotification(context: Context, workId: String, budge
         ))
     }
 
-    val title = if (budget.excessRub > 0) R.string.receipt_sync_budget_exceeded_title else R.string.receipt_sync_done
+    val title = if (budget.excessRub > 0) R.string.receipt_sync_budget_exceeded_title else CoreR.string.receipt_sync_done
     val limit = budget.limitRub
     val body = when {
-        budget.excessRub > 0 -> context.getString(R.string.receipt_sync_budget_exceeded, budget.excessRub)
-        limit == null -> context.getString(R.string.receipt_sync_budget_no_limit, budget.spentRub)
-        else -> context.getString(R.string.receipt_sync_budget_summary, budget.spentRub, limit)
+        budget.excessRub > 0 -> context.getString(CoreR.string.receipt_sync_budget_exceeded, budget.excessRub)
+        limit == null -> context.getString(CoreR.string.receipt_sync_budget_no_limit, budget.spentRub)
+        else -> context.getString(CoreR.string.receipt_sync_budget_summary, budget.spentRub, limit)
     }
     val openApp = PendingIntent.getActivity(
         context, SYNC_NOTIFICATION_ID, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE

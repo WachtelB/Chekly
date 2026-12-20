@@ -217,7 +217,11 @@ fun MainScreenContainer(
                                         onReceiptClick = { id ->
                                             historyBackStack.selectHistoryReceipt(id)
                                         },
-                                        onMainAction = viewModel::onAction
+                                        onAddReceiptClick = { viewModel.onAction(MainAction.AddReceiptClick) },
+                                        onPrevMonthClick = { viewModel.onAction(MainAction.PrevMonthClick) },
+                                        onNextMonthClick = { viewModel.onAction(MainAction.NextMonthClick) },
+                                        onPeriodClick = { viewModel.onAction(MainAction.OpenMonthPicker) },
+                                        onProfileClick = { viewModel.onAction(MainAction.ProfileClick) }
                                     )
                                 }
 

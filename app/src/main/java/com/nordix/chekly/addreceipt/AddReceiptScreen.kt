@@ -29,12 +29,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.error.ReceiptRequestError
-import com.nordix.chekly.history.list.components.HistoryTokenDialog
-import com.nordix.chekly.history.list.components.messageResource
-import com.nordix.chekly.history.list.components.rememberReceiptRetryEnabled
+import com.nordix.chekly.ui.receipt.HistoryTokenDialog
+import com.nordix.chekly.ui.receipt.messageResource
+import com.nordix.chekly.ui.receipt.rememberReceiptRetryEnabled
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
@@ -101,7 +102,7 @@ private fun AddReceiptScreen(
         verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)
     ) {
         Text(
-            text = stringResource(R.string.button_add_receipt),
+            text = stringResource(CoreR.string.button_add_receipt),
             style = MaterialTheme.typography.headlineSmall
         )
         OutlinedTextField(
@@ -144,7 +145,7 @@ private fun AddReceiptScreen(
             Text(stringResource(error.messageResource()), color = MaterialTheme.colorScheme.error)
             if (error == ReceiptRequestError.Unauthorized) {
                 OutlinedButton(onClick = onSignIn) {
-                    Text(stringResource(R.string.history_sign_in_again))
+                    Text(stringResource(CoreR.string.history_sign_in_again))
                 }
             }
         }
@@ -170,7 +171,7 @@ private fun AddReceiptScreen(
             enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(if (state.createdReceipt == null) R.string.button_cancel else R.string.receipt_finish_without_photo))
+            Text(stringResource(if (state.createdReceipt == null) CoreR.string.button_cancel else R.string.receipt_finish_without_photo))
         }
     }
 }

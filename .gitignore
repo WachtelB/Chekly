@@ -4,8 +4,7 @@
 
 .gradle/
 .kotlin/
-/build/
-/app/build/
+build/
 /captures/
 .externalNativeBuild/
 .cxx/

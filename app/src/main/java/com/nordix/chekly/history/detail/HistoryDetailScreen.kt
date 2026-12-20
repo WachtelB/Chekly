@@ -35,11 +35,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.history.photo.ReceiptPhoto
-import com.nordix.chekly.history.list.components.ReceiptLoadErrorView
-import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.ui.receipt.ReceiptLoadErrorView
+import com.nordix.chekly.ui.state.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
@@ -77,7 +78,7 @@ fun ReceiptDetailScreenContainer(
                 }) { Text(stringResource(R.string.receipt_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.button_cancel)) }
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(CoreR.string.button_cancel)) }
             }
         )
     }
@@ -133,7 +134,7 @@ private fun ReceiptDetailScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.receipt_back)
+                    contentDescription = stringResource(CoreR.string.receipt_back)
                 )
             }
             Text(
@@ -166,9 +167,9 @@ private fun ReceiptDetailScreen(
             )
         }
         val notice = when (syncStatus) {
-            ReceiptSyncStatus.Conflict -> R.string.receipt_sync_conflict
+            ReceiptSyncStatus.Conflict -> CoreR.string.receipt_sync_conflict
             ReceiptSyncStatus.Pending -> R.string.receipt_sync_pending
-            ReceiptSyncStatus.Synced -> if (stale) R.string.history_cache_stale else null
+            ReceiptSyncStatus.Synced -> if (stale) CoreR.string.history_cache_stale else null
         }
         notice?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
 

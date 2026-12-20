@@ -17,7 +17,7 @@ import com.nordix.chekly.data.model.search.sortedForHistory
 import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
 import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
-import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.ui.allMonths
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

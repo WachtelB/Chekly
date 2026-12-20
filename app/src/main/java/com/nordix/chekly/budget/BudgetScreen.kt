@@ -31,11 +31,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.ReceiptCategory
-import com.nordix.chekly.history.list.components.ReceiptLoadErrorView
+import com.nordix.chekly.ui.receipt.ReceiptLoadErrorView
 import com.nordix.chekly.main.MainAction
-import com.nordix.chekly.main.components.TopHeaderBar
-import com.nordix.chekly.main.components.allMonths
-import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.ui.components.TopHeaderBar
+import com.nordix.chekly.ui.allMonths
+import com.nordix.chekly.ui.state.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
