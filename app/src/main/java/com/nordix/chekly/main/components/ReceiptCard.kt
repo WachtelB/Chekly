@@ -28,7 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.Receipt
+import com.nordix.chekly.main.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
+
+private val compactCardWidth = 300.dp
+private const val COMPACT_CARD_FONT_SCALE = 1.3f
 
 @Composable
 fun ReceiptCard(
@@ -36,6 +40,7 @@ fun ReceiptCard(
     modifier: Modifier = Modifier
 ) {
     val fontScale = LocalConfiguration.current.fontScale
+    val category = categoryLabel(receipt.category)
 
     Card(
         modifier = modifier
@@ -49,7 +54,7 @@ fun ReceiptCard(
                 .fillMaxWidth()
                 .padding(CheklyDimens.ScreenPadding)
         ) {
-            val isCompactCard = maxWidth < 300.dp || fontScale >= 1.3f
+            val isCompactCard = maxWidth < compactCardWidth || fontScale >= COMPACT_CARD_FONT_SCALE
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -104,7 +109,7 @@ fun ReceiptCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = receipt.category,
+                                text = category,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -135,7 +140,7 @@ fun ReceiptCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = receipt.category,
+                            text = category,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
