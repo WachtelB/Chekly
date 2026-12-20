@@ -1,10 +1,10 @@
 package com.nordix.chekly
 
 import androidx.lifecycle.viewModelScope
-import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.history.ReceiptDetailState
-import com.nordix.chekly.history.ReceiptDetailViewModel
+import com.nordix.chekly.history.detail.ReceiptDetailState
+import com.nordix.chekly.history.detail.ReceiptDetailViewModel
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

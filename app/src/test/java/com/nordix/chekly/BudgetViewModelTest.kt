@@ -6,7 +6,7 @@ import com.nordix.chekly.budget.BudgetAction
 import com.nordix.chekly.budget.BudgetRange
 import com.nordix.chekly.budget.BudgetViewModel
 import com.nordix.chekly.data.model.MONTHS_PER_YEAR
-import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.BudgetLimitsRepository

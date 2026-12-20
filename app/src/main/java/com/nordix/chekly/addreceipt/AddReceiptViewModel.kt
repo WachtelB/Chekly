@@ -11,8 +11,8 @@ import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptItem
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.model.receiptDateFormat
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository

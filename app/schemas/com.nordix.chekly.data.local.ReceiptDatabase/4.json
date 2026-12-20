@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "418183d6046eb645fdd433513f07f6c8",
+    "identityHash": "0f783c508498edef52b4534c30083eec",
     "entities": [
       {
         "tableName": "receipts",
@@ -273,19 +273,13 @@
         ]
       },
       {
-        "tableName": "receipt_deletions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`receiptId` TEXT NOT NULL, `year` INTEGER NOT NULL, `monthIndex` INTEGER NOT NULL, `pending` INTEGER NOT NULL, PRIMARY KEY(`receiptId`))",
+        "tableName": "receipt_sync_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workId` TEXT NOT NULL, `monthIndex` INTEGER NOT NULL, `year` INTEGER NOT NULL, `requestedAtMillis` INTEGER NOT NULL, `stage` TEXT NOT NULL, `attempt` INTEGER NOT NULL, `failure` TEXT, PRIMARY KEY(`workId`))",
         "fields": [
           {
-            "fieldPath": "receiptId",
-            "columnName": "receiptId",
+            "fieldPath": "workId",
+            "columnName": "workId",
             "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "year",
-            "columnName": "year",
-            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -295,23 +289,46 @@
             "notNull": true
           },
           {
-            "fieldPath": "pending",
-            "columnName": "pending",
+            "fieldPath": "year",
+            "columnName": "year",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "requestedAtMillis",
+            "columnName": "requestedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stage",
+            "columnName": "stage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempt",
+            "columnName": "attempt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failure",
+            "columnName": "failure",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "receiptId"
+            "workId"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '418183d6046eb645fdd433513f07f6c8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0f783c508498edef52b4534c30083eec')"
     ]
   }
 }

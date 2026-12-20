@@ -1,6 +1,6 @@
 package com.nordix.chekly.data.network
 
-import com.nordix.chekly.data.model.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestError
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode

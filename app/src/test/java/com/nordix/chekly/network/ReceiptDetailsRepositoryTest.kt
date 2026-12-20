@@ -2,8 +2,8 @@ package com.nordix.chekly.network
 
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptItem
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.network.KtorReceiptRemoteDataSource
 import com.nordix.chekly.data.network.createHistoryHttpClient
 import com.nordix.chekly.data.network.dto.CreateReceiptDto

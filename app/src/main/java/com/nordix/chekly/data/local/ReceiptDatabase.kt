@@ -4,16 +4,29 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.nordix.chekly.data.local.dao.ReceiptDao
+import com.nordix.chekly.data.local.dao.ReceiptSyncRunDao
+import com.nordix.chekly.data.local.entity.HistorySyncEntity
+import com.nordix.chekly.data.local.entity.PendingReceiptChangeEntity
+import com.nordix.chekly.data.local.entity.ReceiptDeletionEntity
+import com.nordix.chekly.data.local.entity.ReceiptEntity
+import com.nordix.chekly.data.local.entity.ReceiptItemEntity
+import com.nordix.chekly.data.local.entity.ReceiptSyncRunEntity
 
 @Database(
     entities = [
-        ReceiptEntity::class, ReceiptItemEntity::class, HistorySyncEntity::class,
-        PendingReceiptChangeEntity::class, ReceiptDeletionEntity::class
+        ReceiptEntity::class,
+        ReceiptItemEntity::class,
+        HistorySyncEntity::class,
+        PendingReceiptChangeEntity::class,
+        ReceiptSyncRunEntity::class,
+        ReceiptDeletionEntity::class
     ],
-    version = 6
+    version = 7
 )
 internal abstract class ReceiptDatabase : RoomDatabase() {
     abstract fun receiptDao(): ReceiptDao
+    abstract fun receiptSyncRunDao(): ReceiptSyncRunDao
 }
 
 internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -51,11 +64,34 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-internal val MIGRATION_3_6 = addReceiptDeletions(3)
-internal val MIGRATION_4_6 = addReceiptDeletions(4)
-internal val MIGRATION_5_6 = addReceiptDeletions(5)
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE receipt_sync_runs (
+                workId TEXT PRIMARY KEY NOT NULL,
+                monthIndex INTEGER NOT NULL,
+                year INTEGER NOT NULL,
+                requestedAtMillis INTEGER NOT NULL,
+                stage TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                failure TEXT
+            )""".trimIndent()
+        )
+    }
+}
 
-private fun addReceiptDeletions(fromVersion: Int) = object : Migration(fromVersion, 6) {
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetSpentRub INTEGER")
+        db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetLimitRub INTEGER")
+    }
+}
+
+internal val MIGRATION_4_7 = mergeReceiptTables(4)
+internal val MIGRATION_5_7 = mergeReceiptTables(5)
+internal val MIGRATION_6_7 = mergeReceiptTables(6)
+
+private fun mergeReceiptTables(fromVersion: Int): Migration = object : Migration(fromVersion, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS receipt_deletions (
@@ -65,5 +101,30 @@ private fun addReceiptDeletions(fromVersion: Int) = object : Migration(fromVersi
                 pending INTEGER NOT NULL
             )""".trimIndent()
         )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS receipt_sync_runs (
+                workId TEXT PRIMARY KEY NOT NULL,
+                monthIndex INTEGER NOT NULL,
+                year INTEGER NOT NULL,
+                requestedAtMillis INTEGER NOT NULL,
+                stage TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                failure TEXT,
+                budgetSpentRub INTEGER,
+                budgetLimitRub INTEGER
+            )""".trimIndent()
+        )
+        val columns = db.query("PRAGMA table_info(receipt_sync_runs)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+            }
+        }
+        if ("budgetSpentRub" !in columns) {
+            db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetSpentRub INTEGER")
+        }
+        if ("budgetLimitRub" !in columns) {
+            db.execSQL("ALTER TABLE receipt_sync_runs ADD COLUMN budgetLimitRub INTEGER")
+        }
     }
 }

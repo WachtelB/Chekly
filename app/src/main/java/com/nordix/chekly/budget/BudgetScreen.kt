@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.ReceiptCategory
-import com.nordix.chekly.history.components.ReceiptLoadErrorView
+import com.nordix.chekly.history.list.components.ReceiptLoadErrorView
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.components.TopHeaderBar
 import com.nordix.chekly.main.components.allMonths

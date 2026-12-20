@@ -1,17 +1,17 @@
 package com.nordix.chekly
 
-import com.nordix.chekly.data.model.HistorySync
-import com.nordix.chekly.data.model.PendingReceiptChange
-import com.nordix.chekly.data.model.ReceiptSyncStatus
+import com.nordix.chekly.data.model.search.HistorySync
+import com.nordix.chekly.data.model.sync.PendingReceiptChange
+import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptPage
-import com.nordix.chekly.data.model.ReceiptSearchResponse
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.search.ReceiptPage
+import com.nordix.chekly.data.model.search.ReceiptSearchResponse
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.data.repository.OfflineFirstReceiptRepository
-import com.nordix.chekly.data.repository.ReceiptLocalDataSource
-import com.nordix.chekly.data.repository.ReceiptRemoteDataSource
+import com.nordix.chekly.data.repository.impl.OfflineFirstReceiptRepository
+import com.nordix.chekly.data.repository.datasource.ReceiptLocalDataSource
+import com.nordix.chekly.data.repository.datasource.ReceiptRemoteDataSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async

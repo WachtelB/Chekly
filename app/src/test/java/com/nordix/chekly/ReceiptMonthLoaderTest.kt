@@ -1,14 +1,14 @@
 package com.nordix.chekly
 
-import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.search.HistorySync
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptPage
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.search.ReceiptPage
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.data.repository.observeRefreshedPeriods
+import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation

@@ -1,10 +1,10 @@
 package com.nordix.chekly.data.repository
 
-import com.nordix.chekly.data.model.HistorySync
+import com.nordix.chekly.data.model.search.HistorySync
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptPage
-import com.nordix.chekly.data.model.ReceiptSortOrder
-import com.nordix.chekly.data.model.ReceiptSyncStatus
+import com.nordix.chekly.data.model.search.ReceiptPage
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
+import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.model.SelectedPeriod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow

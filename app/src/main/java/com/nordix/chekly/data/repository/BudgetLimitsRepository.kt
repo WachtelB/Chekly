@@ -1,6 +1,6 @@
 package com.nordix.chekly.data.repository
 
-import com.nordix.chekly.data.model.MonthlyBudgetLimits
+import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.SelectedPeriod
 import kotlinx.coroutines.flow.Flow

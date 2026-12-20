@@ -1,16 +1,16 @@
 package com.nordix.chekly.data.network
 
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
-import com.nordix.chekly.data.model.ReceiptSearchResponse
-import com.nordix.chekly.data.model.ReceiptSortOrder
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.search.ReceiptSearchResponse
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.network.dto.ReceiptDto
 import com.nordix.chekly.data.network.dto.ReceiptsPageDto
 import com.nordix.chekly.data.network.mapper.ReceiptMapper
 import com.nordix.chekly.data.network.mapper.ReceiptsPageMapper
-import com.nordix.chekly.data.repository.ReceiptRemoteDataSource
+import com.nordix.chekly.data.repository.datasource.ReceiptRemoteDataSource
 import io.ktor.client.HttpClient
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
@@ -21,7 +21,6 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.preparePut
 import io.ktor.client.request.setBody
-import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.HttpStatement
 import io.ktor.http.ContentType

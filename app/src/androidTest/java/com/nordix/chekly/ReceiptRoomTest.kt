@@ -8,20 +8,20 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nordix.chekly.data.local.ReceiptDatabase
 import com.nordix.chekly.data.local.RoomReceiptLocalDataSource
 import com.nordix.chekly.data.model.Receipt
-import com.nordix.chekly.data.model.ReceiptRequestError
-import com.nordix.chekly.data.model.ReceiptRequestException
-import com.nordix.chekly.data.model.ReceiptSearchResponse
-import com.nordix.chekly.data.model.ReceiptSortOrder
-import com.nordix.chekly.data.model.ReceiptSyncStatus
+import com.nordix.chekly.data.model.error.ReceiptRequestError
+import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.search.ReceiptSearchResponse
+import com.nordix.chekly.data.model.search.ReceiptSortOrder
+import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.data.repository.OfflineFirstReceiptRepository
+import com.nordix.chekly.data.repository.impl.OfflineFirstReceiptRepository
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
-import com.nordix.chekly.data.repository.ReceiptRemoteDataSource
-import com.nordix.chekly.data.repository.ReceiptSynchronization
-import com.nordix.chekly.data.repository.observeRefreshedPeriods
-import com.nordix.chekly.history.ReceiptDetailState
-import com.nordix.chekly.history.ReceiptDetailViewModel
+import com.nordix.chekly.data.repository.datasource.ReceiptRemoteDataSource
+import com.nordix.chekly.data.repository.impl.ReceiptSynchronization
+import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
+import com.nordix.chekly.history.detail.ReceiptDetailState
+import com.nordix.chekly.history.detail.ReceiptDetailViewModel
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -161,12 +162,12 @@ class ReceiptRoomTest {
             assertEquals(ReceiptSyncStatus.Pending, reopened.observeSyncStatuses().first()[original.id])
 
             val sync = ReceiptSynchronization(remote, local, local::confirmChange)
-            sync.syncPending()
+            assertEquals(ReceiptRequestError.Offline, sync.syncPending())
             assertEquals(2, local.pendingChanges().size)
             assertTrue(remote.writes.isEmpty())
 
             remote.online = true
-            sync.syncPending()
+            assertNull(sync.syncPending())
             assertEquals(listOf(original.shopName, edited.shopName), remote.writes)
             assertEquals(edited, reopened.loadReceipt(original.id))
             assertTrue(reopened.observeSyncStatuses().first().isEmpty())
@@ -193,7 +194,8 @@ class ReceiptRoomTest {
             repository.refreshPeriod(SelectedPeriod(original.monthIndex, original.year))
             assertEquals(edited, repository.loadReceipt(original.id))
 
-            ReceiptSynchronization(remote, local, local::confirmChange).syncPending()
+            val sync = ReceiptSynchronization(remote, local, local::confirmChange)
+            assertEquals(ReceiptRequestError.Conflict, sync.syncPending())
 
             assertEquals(edited, repository.loadReceipt(original.id))
             assertEquals(ReceiptSyncStatus.Conflict, repository.observeSyncStatuses().first()[original.id])
