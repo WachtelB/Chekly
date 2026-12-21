@@ -2,12 +2,7 @@ package com.nordix.chekly.main
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.model.MONTHS_PER_YEAR
 import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.error.ReceiptRequestException
@@ -17,8 +12,11 @@ import com.nordix.chekly.data.model.search.sortedForHistory
 import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
 import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
-import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.ui.allMonths
+import com.nordix.chekly.history.domain.HistoryConnection
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,11 +32,12 @@ private const val KEY_TAB = "saved_tab_name"
 private const val KEY_MONTH_INDEX = "saved_month_index"
 private const val KEY_YEAR = "saved_year"
 
-class MainViewModel(
+@HiltViewModel
+class MainViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val receipts: ReceiptRepository,
     private val periods: PeriodRepository,
-    private val onTokenChanged: (String) -> Unit
+    private val connection: HistoryConnection
 ) : ViewModel() {
 
     private val initialTab = savedStateHandle.get<String>(KEY_TAB)
@@ -109,7 +108,7 @@ class MainViewModel(
                 }
             }
             is MainAction.Reauthorize -> {
-                onTokenChanged(action.token)
+                connection.updateToken(action.token)
                 reload.update { it + 1 }
             }
             is MainAction.ReceiptAdded -> {
@@ -179,14 +178,5 @@ class MainViewModel(
             val failure = (error as? ReceiptRequestException)?.error ?: ReceiptRequestError.Unavailable
             emit(MainResult.Error(failure))
         }.collect { result -> _uiState.update { it.copy(result = result) } }
-    }
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                MainViewModel(createSavedStateHandle(), application.receipts, application.periods, application::updateHistoryToken)
-            }
-        }
     }
 }

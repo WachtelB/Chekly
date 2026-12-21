@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.ChallengeAction
 import com.nordix.chekly.challenge.ChallengeUiState
@@ -46,7 +47,7 @@ fun ChallengeScreen(
                     color = MaterialTheme.colorScheme.error
                 )
                 Button(onClick = { onAction(ChallengeAction.Retry) }) {
-                    Text(stringResource(R.string.button_retry))
+                    Text(stringResource(CoreR.string.button_retry))
                 }
             }
             is ChallengeUiState.Content -> {

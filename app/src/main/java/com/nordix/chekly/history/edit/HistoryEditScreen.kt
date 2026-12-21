@@ -38,15 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.error.ReceiptRequestError
-import com.nordix.chekly.history.list.components.ReceiptEditFeedback
-import com.nordix.chekly.history.list.components.ReceiptEditPhotoSection
-import com.nordix.chekly.history.list.components.ReceiptLoadErrorView
-import com.nordix.chekly.history.list.components.rememberReceiptRetryEnabled
-import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.ui.receipt.ReceiptLoadErrorView
+import com.nordix.chekly.ui.receipt.rememberReceiptRetryEnabled
+import com.nordix.chekly.ui.state.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 @Composable
@@ -55,7 +54,7 @@ fun ReceiptEditScreenContainer(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val viewModel: ReceiptEditViewModel = viewModel(key = "edit_$receiptId", factory = ReceiptEditViewModel.Factory)
+    val viewModel: ReceiptEditViewModel = hiltViewModel(key = "edit_$receiptId")
     LaunchedEffect(receiptId) { viewModel.openReceipt(receiptId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = when (val result = uiState) {
@@ -274,7 +273,7 @@ fun ReceiptEditScreenContainer(
                 enabled = !busy,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.button_cancel))
+                Text(stringResource(CoreR.string.button_cancel))
             }
             Button(
                 onClick = save,
@@ -282,7 +281,7 @@ fun ReceiptEditScreenContainer(
                     saveError != ReceiptRequestError.Unauthorized && saveError != ReceiptRequestError.NotFound,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(if (saveError == null) stringResource(R.string.button_save) else stringResource(R.string.button_retry))
+                Text(if (saveError == null) stringResource(R.string.button_save) else stringResource(CoreR.string.button_retry))
             }
         }
 

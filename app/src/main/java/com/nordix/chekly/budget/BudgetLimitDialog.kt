@@ -21,13 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.ui.receipt.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 
 @Composable
 internal fun BudgetLimitDialog(editor: BudgetLimitEditor, onAction: (BudgetAction) -> Unit) {
-    val categoryName = stringResource(editor.category.nameRes)
+    val categoryName = categoryLabel(editor.category)
     val error = when (editor.errorRes) {
         null -> null
         R.string.budget_invalid_amount -> stringResource(
@@ -39,7 +41,7 @@ internal fun BudgetLimitDialog(editor: BudgetLimitEditor, onAction: (BudgetActio
 
     AlertDialog(
         onDismissRequest = { onAction(BudgetAction.CloseEditor) },
-        title = { Text(stringResource(R.string.history_budget_month)) },
+        title = { Text(stringResource(CoreR.string.history_budget_month)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingSmall)) {
                 if (editor.canSelectCategory) {
@@ -75,7 +77,7 @@ internal fun BudgetLimitDialog(editor: BudgetLimitEditor, onAction: (BudgetActio
         },
         dismissButton = {
             TextButton(onClick = { onAction(BudgetAction.CloseEditor) }, enabled = !editor.isSaving) {
-                Text(stringResource(R.string.button_cancel))
+                Text(stringResource(CoreR.string.button_cancel))
             }
         }
     )
@@ -91,7 +93,7 @@ private fun BudgetCategoryMenu(categoryName: String, enabled: Boolean, onAction:
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ReceiptCategory.entries.forEach { category ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(category.nameRes)) },
+                    text = { Text(categoryLabel(category)) },
                     onClick = {
                         expanded = false
                         onAction(BudgetAction.SelectCategory(category))

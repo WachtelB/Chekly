@@ -41,7 +41,7 @@ class BudgetViewModelTest {
                 MonthlyBudgetLimits(500L, mapOf(ReceiptCategory.GROCERIES to 500L))
             })
         }
-        val budget = BudgetViewModel(SavedStateHandle(), receipts, FakePeriodRepository(), limits) {}
+        val budget = BudgetViewModel(SavedStateHandle(), receipts, FakePeriodRepository(), limits, FakeHistoryConnection)
         val subscription = backgroundScope.launch { budget.uiState.collect {} }
         try {
             runCurrent()

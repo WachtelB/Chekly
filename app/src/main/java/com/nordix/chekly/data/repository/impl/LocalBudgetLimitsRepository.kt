@@ -11,7 +11,9 @@ import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.data.model.SelectedPeriod
 import com.nordix.chekly.data.repository.BudgetLimitsRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +47,9 @@ private val Context.budgetLimitsStore by preferencesDataStore(
     }
 )
 
-internal class LocalBudgetLimitsRepository(context: Context) : BudgetLimitsRepository {
+internal class LocalBudgetLimitsRepository @Inject constructor(
+    @ApplicationContext context: Context
+) : BudgetLimitsRepository {
     private val dataStore = context.applicationContext.budgetLimitsStore
     private val defaultLimits = mapOf(
         ReceiptCategory.GROCERIES to 15_000L,

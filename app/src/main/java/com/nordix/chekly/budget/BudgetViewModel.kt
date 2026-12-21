@@ -2,12 +2,7 @@ package com.nordix.chekly.budget
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.MONTHS_PER_YEAR
 import com.nordix.chekly.data.model.Receipt
@@ -19,7 +14,10 @@ import com.nordix.chekly.data.repository.BudgetLimitsRepository
 import com.nordix.chekly.data.repository.PeriodRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
 import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
+import com.nordix.chekly.history.domain.HistoryConnection
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,12 +35,13 @@ import kotlinx.coroutines.launch
 private const val KEY_RANGE = "budget_range"
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class BudgetViewModel(
+@HiltViewModel
+internal class BudgetViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val receipts: ReceiptRepository,
     private val periods: PeriodRepository,
     private val budgetLimits: BudgetLimitsRepository,
-    private val onTokenChanged: (String) -> Unit
+    private val connection: HistoryConnection
 ) : ViewModel() {
     private val range = savedStateHandle.getStateFlow(KEY_RANGE, BudgetRange.MONTH)
     private val selectedWeek = MutableStateFlow<Pair<SelectedPeriod, Int>?>(null)
@@ -94,7 +93,7 @@ internal class BudgetViewModel(
     }
 
     fun updateToken(token: String) {
-        onTokenChanged(token)
+        connection.updateToken(token)
     }
 
     fun onAction(action: BudgetAction) {
@@ -166,16 +165,4 @@ internal class BudgetViewModel(
         val receipts: List<Receipt>? = null,
         val error: ReceiptRequestError? = null
     )
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                BudgetViewModel(
-                    createSavedStateHandle(), application.receipts, application.periods,
-                    application.budgetLimits, application::updateHistoryToken
-                )
-            }
-        }
-    }
 }

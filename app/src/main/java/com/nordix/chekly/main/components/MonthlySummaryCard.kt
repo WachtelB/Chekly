@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
 import com.nordix.chekly.main.CategoryExpense
-import com.nordix.chekly.main.categoryLabel
+import com.nordix.chekly.ui.receipt.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
 
 private val minSideBySideWidth = 380.dp

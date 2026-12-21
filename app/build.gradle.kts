@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
     kotlin("plugin.serialization")
 }
 
@@ -48,6 +49,10 @@ ksp {
     arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path)
 }
 
+hilt {
+    enableAggregatingTask = true
+}
+
 configurations.all {
     resolutionStrategy {
         force("androidx.test.espresso:espresso-core:3.7.0")
@@ -56,6 +61,11 @@ configurations.all {
 }
 
 dependencies {
+    implementation(project(":core:common"))
+    implementation(project(":feature:history"))
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.viewmodel.compose)
+    ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -64,10 +74,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.androidx.compose.material.icons)
     implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation("androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.0")
     implementation("androidx.navigation3:navigation3-runtime:1.2.1")
     implementation("androidx.navigation3:navigation3-ui:1.2.1")
@@ -85,7 +95,8 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(testFixtures(project(":core:common")))
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.3.2")
 
     androidTestImplementation(platform(libs.androidx.compose.bom))

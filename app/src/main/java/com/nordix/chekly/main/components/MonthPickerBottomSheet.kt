@@ -43,14 +43,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nordix.chekly.R
+import com.nordix.chekly.ui.allMonths
 import com.nordix.chekly.ui.theme.CheklyDimens
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-
-val allMonths = listOf(
-    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
-    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
-)
 
 private val availableYears = (1970..2100).toList()
 

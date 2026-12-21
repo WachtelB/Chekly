@@ -5,7 +5,7 @@ import com.nordix.chekly.challenge.Challenge
 import com.nordix.chekly.challenge.sampleChallenges
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.error.ReceiptRequestError
-import com.nordix.chekly.main.components.allMonths
+import com.nordix.chekly.ui.allMonths
 
 @Immutable
 sealed interface MainResult {

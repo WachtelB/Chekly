@@ -22,6 +22,7 @@ import com.nordix.chekly.data.repository.impl.ReceiptSynchronization
 import com.nordix.chekly.data.repository.impl.observeRefreshedPeriods
 import com.nordix.chekly.history.detail.ReceiptDetailState
 import com.nordix.chekly.history.detail.ReceiptDetailViewModel
+import com.nordix.chekly.history.domain.HistoryConnection
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -29,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -91,8 +93,14 @@ class ReceiptRoomTest {
 
             override suspend fun save(id: String, uri: String?) = error("Unexpected photo write")
         }
+        val connection = object : HistoryConnection {
+            override val hasRemote = true
+            override val online = flowOf(true)
+
+            override fun updateToken(token: String) = Unit
+        }
         val viewModel = withContext(Dispatchers.Main) {
-            ReceiptDetailViewModel(repository, photos).also { it.load(original.id) }
+            ReceiptDetailViewModel(repository, photos, connection).also { it.load(original.id) }
         }
         try {
             withTimeout(5_000) { viewModel.state.first { it == ReceiptDetailState.Content(original) } }

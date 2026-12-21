@@ -25,12 +25,12 @@ import com.nordix.chekly.main.calculateCategoryExpenses
 import com.nordix.chekly.main.components.CheklyBottomBar
 import com.nordix.chekly.main.components.MonthYearSpinnerContent
 import com.nordix.chekly.main.components.MonthlySummaryCard
-import com.nordix.chekly.main.components.ReceiptCard
-import com.nordix.chekly.main.components.TopHeaderBar
 import com.nordix.chekly.main.screen.MainScreen
-import com.nordix.chekly.main.states.EmptyStateView
-import com.nordix.chekly.main.states.ErrorStateView
-import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.ui.components.ReceiptCard
+import com.nordix.chekly.ui.components.TopHeaderBar
+import com.nordix.chekly.ui.state.EmptyStateView
+import com.nordix.chekly.ui.state.ErrorStateView
+import com.nordix.chekly.ui.state.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

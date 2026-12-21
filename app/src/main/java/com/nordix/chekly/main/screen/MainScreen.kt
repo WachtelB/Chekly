@@ -22,18 +22,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nordix.chekly.R
+import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.sampleReceipts
-import com.nordix.chekly.history.list.components.ReceiptLoadErrorView
+import com.nordix.chekly.ui.receipt.ReceiptLoadErrorView
 import com.nordix.chekly.main.MainAction
 import com.nordix.chekly.main.MainResult
 import com.nordix.chekly.main.MainUiState
 import com.nordix.chekly.main.calculateCategoryExpenses
 import com.nordix.chekly.main.components.MonthlySummaryCard
-import com.nordix.chekly.main.components.ReceiptCard
-import com.nordix.chekly.main.components.TopHeaderBar
-import com.nordix.chekly.main.states.EmptyStateView
-import com.nordix.chekly.main.states.LoadingStateView
+import com.nordix.chekly.ui.components.ReceiptCard
+import com.nordix.chekly.ui.components.TopHeaderBar
+import com.nordix.chekly.ui.state.EmptyStateView
+import com.nordix.chekly.ui.state.LoadingStateView
 import com.nordix.chekly.ui.theme.CheklyDimens
 import com.nordix.chekly.ui.theme.CheklyTheme
 
@@ -115,7 +116,7 @@ fun MainScreen(
                                 onClick = { onAction(MainAction.SeeAllClick) },
                                 modifier = Modifier.heightIn(min = CheklyDimens.MinTouchTarget)
                             ) {
-                                Text(stringResource(R.string.button_see_all))
+                                Text(stringResource(CoreR.string.button_see_all))
                             }
                         }
                     }

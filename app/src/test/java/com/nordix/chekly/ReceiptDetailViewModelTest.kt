@@ -33,7 +33,7 @@ class ReceiptDetailViewModelTest {
                 if (id != receipt.id) throw IOException()
             }
         }
-        val details = ReceiptDetailViewModel(repository, FakeReceiptPhotoRepository())
+        val details = ReceiptDetailViewModel(repository, FakeReceiptPhotoRepository(), FakeHistoryConnection)
         try {
             details.openReceipt(receipt.id)
             runCurrent()

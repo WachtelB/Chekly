@@ -162,7 +162,7 @@ class AddReceiptViewModelTest {
         savedState: SavedStateHandle,
         receipts: TestReceipts = TestReceipts(),
         photos: FakeReceiptPhotoRepository = FakeReceiptPhotoRepository()
-    ) = AddReceiptViewModel(savedState, receipts, photos, "Сумма") {}
+    ) = AddReceiptViewModel(savedState, receipts, photos, "Сумма", FakeHistoryConnection)
 
     private fun withEditor(
         savedState: SavedStateHandle = SavedStateHandle(),

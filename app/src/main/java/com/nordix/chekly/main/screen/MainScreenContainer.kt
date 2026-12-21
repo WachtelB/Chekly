@@ -29,8 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -65,7 +65,7 @@ fun MainScreenContainer(
     modifier: Modifier = Modifier,
     deepLinkReceiptId: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
-    viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)
+    viewModel: MainViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
@@ -217,7 +217,11 @@ fun MainScreenContainer(
                                         onReceiptClick = { id ->
                                             historyBackStack.selectHistoryReceipt(id)
                                         },
-                                        onMainAction = viewModel::onAction
+                                        onAddReceiptClick = { viewModel.onAction(MainAction.AddReceiptClick) },
+                                        onPrevMonthClick = { viewModel.onAction(MainAction.PrevMonthClick) },
+                                        onNextMonthClick = { viewModel.onAction(MainAction.NextMonthClick) },
+                                        onPeriodClick = { viewModel.onAction(MainAction.OpenMonthPicker) },
+                                        onProfileClick = { viewModel.onAction(MainAction.ProfileClick) }
                                     )
                                 }
 

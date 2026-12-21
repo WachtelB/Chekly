@@ -2,17 +2,16 @@ package com.nordix.chekly.history.detail
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.data.model.error.ReceiptRequestError
-import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.model.error.ReceiptRequestException
+import com.nordix.chekly.data.model.sync.ReceiptSyncStatus
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
+import com.nordix.chekly.history.domain.HistoryConnection
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,10 +20,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
-internal class ReceiptDetailViewModel(
+@HiltViewModel
+internal class ReceiptDetailViewModel @Inject constructor(
     private val receipts: ReceiptRepository,
     private val photos: ReceiptPhotoRepository,
-    private val onTokenChanged: (String) -> Unit = {}
+    private val connection: HistoryConnection
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReceiptDetailState>(ReceiptDetailState.Loading)
     val state = _state.asStateFlow()
@@ -91,14 +91,5 @@ internal class ReceiptDetailViewModel(
         }
     }
 
-    fun updateToken(token: String) = onTokenChanged(token)
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                ReceiptDetailViewModel(application.receipts, application.receiptPhotos, application::updateHistoryToken)
-            }
-        }
-    }
+    fun updateToken(token: String) = connection.updateToken(token)
 }
