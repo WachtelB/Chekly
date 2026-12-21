@@ -30,20 +30,18 @@ internal abstract class HistoryModule {
     @Binds
     abstract fun historyBackgroundSync(scheduler: ReceiptSyncScheduler): HistoryBackgroundSync
 
+    @Binds
+    @Singleton
+    abstract fun budgetLimits(repository: LocalBudgetLimitsRepository): BudgetLimitsRepository
+
+    @Binds
+    @Singleton
+    abstract fun historySettings(repository: DataStoreHistorySettingsRepository): HistorySettingsRepository
+
     companion object {
         @Provides
         @Singleton
         fun periods(): PeriodRepository = InMemoryPeriodRepository()
-
-        @Provides
-        @Singleton
-        fun budgetLimits(@ApplicationContext context: Context): BudgetLimitsRepository =
-            LocalBudgetLimitsRepository(context)
-
-        @Provides
-        @Singleton
-        fun historySettings(@ApplicationContext context: Context): HistorySettingsRepository =
-            DataStoreHistorySettingsRepository(context)
 
         @Provides
         @Singleton

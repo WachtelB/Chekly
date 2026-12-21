@@ -1,12 +1,10 @@
 package com.nordix.chekly.data.model
 
-import androidx.compose.runtime.Immutable
 import java.util.Calendar
 import kotlinx.serialization.Serializable
 
 const val MONTHS_PER_YEAR = 12
 
-@Immutable
 @Serializable
 data class SelectedPeriod(
     val monthIndex: Int = Calendar.OCTOBER,

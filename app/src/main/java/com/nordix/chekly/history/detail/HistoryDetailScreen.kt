@@ -32,8 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.Receipt
@@ -51,7 +51,7 @@ fun ReceiptDetailScreenContainer(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val viewModel: ReceiptDetailViewModel = viewModel(key = "detail_$receiptId", factory = ReceiptDetailViewModel.Factory)
+    val viewModel: ReceiptDetailViewModel = hiltViewModel(key = "detail_$receiptId")
     LaunchedEffect(receiptId) {
         viewModel.openReceipt(receiptId)
     }

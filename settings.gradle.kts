@@ -24,5 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Chekly"
 include(":app")
+include(":core:model")
 include(":core:common")
 include(":feature:history")

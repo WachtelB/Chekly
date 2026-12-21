@@ -8,14 +8,18 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nordix.chekly.data.model.search.ReceiptSortOrder
 import com.nordix.chekly.data.repository.HistorySettingsRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private const val SETTINGS_NAME = "history_settings"
 private val SORT_ORDER = stringPreferencesKey("sort_order")
 
-internal class DataStoreHistorySettingsRepository(context: Context) : HistorySettingsRepository {
+internal class DataStoreHistorySettingsRepository @Inject constructor(
+    @ApplicationContext context: Context
+) : HistorySettingsRepository {
     private val dataStore = PreferenceDataStoreFactory.create {
         context.applicationContext.preferencesDataStoreFile(SETTINGS_NAME)
     }

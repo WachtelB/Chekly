@@ -1,6 +1,5 @@
 package com.nordix.chekly.data.model
 
-import androidx.compose.runtime.Immutable
 import com.nordix.chekly.data.model.search.russianLocale
 import java.text.SimpleDateFormat
 import kotlinx.serialization.Serializable
@@ -10,7 +9,6 @@ const val MAX_RECEIPT_AMOUNT_RUB = 1_000_000_000L
 fun receiptDateFormat(): SimpleDateFormat =
     SimpleDateFormat("d MMM yyyy, HH:mm", russianLocale).apply { isLenient = false }
 
-@Immutable
 @Serializable
 data class Receipt(
     val id: String,

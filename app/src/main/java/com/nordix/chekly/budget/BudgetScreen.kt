@@ -27,8 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.ui.receipt.ReceiptLoadErrorView
@@ -42,7 +42,7 @@ import com.nordix.chekly.ui.theme.CheklyDimens
 internal fun BudgetScreenContainer(
     onBack: () -> Unit,
     onMainAction: (MainAction) -> Unit,
-    viewModel: BudgetViewModel = viewModel(factory = BudgetViewModel.Factory)
+    viewModel: BudgetViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = state.editor == null, onBack = onBack)

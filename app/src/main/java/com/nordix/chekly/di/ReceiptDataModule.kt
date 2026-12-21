@@ -55,6 +55,7 @@ internal object ReceiptDataModule {
 
     @Provides
     @Singleton
+    @ApplicationScope
     fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Provides
@@ -62,7 +63,7 @@ internal object ReceiptDataModule {
     fun syncScheduler(
         @ApplicationContext context: Context,
         database: ReceiptDatabase,
-        scope: CoroutineScope
+        @ApplicationScope scope: CoroutineScope
     ): ReceiptSyncScheduler =
         ReceiptSyncScheduler(WorkManager.getInstance(context), database.receiptSyncRunDao(), scope)
 

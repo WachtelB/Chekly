@@ -1,9 +1,7 @@
 package com.nordix.chekly.data.model
 
-import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-@Immutable
 @Serializable
 data class ReceiptItem(
     val id: String,

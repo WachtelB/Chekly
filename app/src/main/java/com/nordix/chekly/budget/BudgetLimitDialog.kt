@@ -23,12 +23,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.nordix.chekly.R
 import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.ReceiptCategory
+import com.nordix.chekly.ui.receipt.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 
 @Composable
 internal fun BudgetLimitDialog(editor: BudgetLimitEditor, onAction: (BudgetAction) -> Unit) {
-    val categoryName = stringResource(editor.category.nameRes)
+    val categoryName = categoryLabel(editor.category)
     val error = when (editor.errorRes) {
         null -> null
         R.string.budget_invalid_amount -> stringResource(
@@ -92,7 +93,7 @@ private fun BudgetCategoryMenu(categoryName: String, enabled: Boolean, onAction:
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ReceiptCategory.entries.forEach { category ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(category.nameRes)) },
+                    text = { Text(categoryLabel(category)) },
                     onClick = {
                         expanded = false
                         onAction(BudgetAction.SelectCategory(category))

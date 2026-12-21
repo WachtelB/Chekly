@@ -1,18 +1,15 @@
 package com.nordix.chekly.data.model
 
-import androidx.annotation.StringRes
-import com.nordix.chekly.core.R
 import com.nordix.chekly.data.model.search.normalizeForSearch
 
 enum class ReceiptCategory(
-    val storedName: String,
-    @StringRes val nameRes: Int
+    val storedName: String
 ) {
-    GROCERIES("Продукты", R.string.category_groceries),
-    TRANSPORT("Транспорт", R.string.category_transport),
-    CAFES("Кафе", R.string.category_cafes),
-    ENTERTAINMENT("Развлечения", R.string.category_entertainment),
-    OTHER("Разное", R.string.category_other);
+    GROCERIES("Продукты"),
+    TRANSPORT("Транспорт"),
+    CAFES("Кафе"),
+    ENTERTAINMENT("Развлечения"),
+    OTHER("Разное");
 
     companion object {
         fun fromStoredName(name: String): ReceiptCategory? {

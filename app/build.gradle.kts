@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":feature:history"))
     implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.viewmodel.compose)
     ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

@@ -31,7 +31,7 @@ class ReceiptEditViewModelTest {
         val receipts = TestReceipts()
         val uri = "content://photos/new"
         val photos = FakeReceiptPhotoRepository("file:///receipt-original")
-        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos)
+        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos, FakeHistoryConnection)
 
         try {
             editor.openReceipt(receipts.current.id)
@@ -66,7 +66,7 @@ class ReceiptEditViewModelTest {
         val receipts = TestReceipts()
         val uri = "content://photos/new"
         val photos = FakeReceiptPhotoRepository().apply { failSave = true }
-        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos)
+        val editor = ReceiptEditViewModel(SavedStateHandle(), receipts, photos, FakeHistoryConnection)
 
         try {
             editor.openReceipt(receipts.current.id)
@@ -96,7 +96,7 @@ class ReceiptEditViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val receipts = TestReceipts()
         val state = SavedStateHandle()
-        val editor = ReceiptEditViewModel(state, receipts, FakeReceiptPhotoRepository())
+        val editor = ReceiptEditViewModel(state, receipts, FakeReceiptPhotoRepository(), FakeHistoryConnection)
         var successfulSaves = 0
 
         try {

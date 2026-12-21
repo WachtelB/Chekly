@@ -1,13 +1,9 @@
 package com.nordix.chekly.addreceipt
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.Receipt
 import com.nordix.chekly.data.model.ReceiptItem
@@ -16,11 +12,15 @@ import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.model.receiptDateFormat
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
+import com.nordix.chekly.history.domain.HistoryConnection
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,13 +35,23 @@ private const val KEY_RECEIPT_ID = "receipt_id"
 private const val KEY_PURCHASE_DATE = "receipt_purchase_date"
 private const val PURCHASE_DATE_PATTERN = "yyyy-MM-dd'T'HH:mm:ss"
 
+@HiltViewModel
 internal class AddReceiptViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val receipts: ReceiptRepository,
     private val photos: ReceiptPhotoRepository,
     private val manualTotal: String,
-    private val onTokenChanged: (String) -> Unit
+    private val connection: HistoryConnection
 ) : ViewModel() {
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        receipts: ReceiptRepository,
+        photos: ReceiptPhotoRepository,
+        connection: HistoryConnection,
+        @ApplicationContext context: Context
+    ) : this(savedStateHandle, receipts, photos, context.getString(R.string.receipt_manual_total), connection)
+
     private val _uiState = MutableStateFlow(
         AddReceiptUiState(
             shopName = savedStateHandle[KEY_SHOP_NAME] ?: "",
@@ -164,7 +174,7 @@ internal class AddReceiptViewModel(
     }
 
     fun updateToken(token: String) {
-        onTokenChanged(token)
+        connection.updateToken(token)
         updateState(_uiState.value.copy(saveError = null))
     }
 
@@ -201,20 +211,5 @@ internal class AddReceiptViewModel(
         savedStateHandle[KEY_PHOTO_URI] = state.photoUri
         savedStateHandle[KEY_PERMISSION_DENIED] = state.photoPermissionDenied
         _uiState.value = state
-    }
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                AddReceiptViewModel(
-                    createSavedStateHandle(),
-                    application.receipts,
-                    application.receiptPhotos,
-                    application.getString(R.string.receipt_manual_total),
-                    application::updateHistoryToken
-                )
-            }
-        }
     }
 }

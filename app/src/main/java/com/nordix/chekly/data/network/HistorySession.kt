@@ -4,6 +4,7 @@ import android.content.Context
 import com.nordix.chekly.BuildConfig
 import com.nordix.chekly.data.repository.ReceiptRepository
 import com.nordix.chekly.data.repository.impl.OfflineFirstReceiptRepository
+import com.nordix.chekly.di.ApplicationScope
 import com.nordix.chekly.history.domain.HistoryConnection
 import com.nordix.chekly.sync.ReceiptSyncScheduler
 import dagger.Lazy
@@ -22,7 +23,7 @@ internal class HistorySession @Inject constructor(
     @ApplicationContext context: Context,
     private val receipts: Lazy<ReceiptRepository>,
     private val scheduler: Lazy<ReceiptSyncScheduler>,
-    private val scope: CoroutineScope
+    @ApplicationScope private val scope: CoroutineScope
 ) : HistoryConnection {
     private val currentToken = AtomicReference(HISTORY_TOKEN)
 

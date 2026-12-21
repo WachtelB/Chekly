@@ -29,6 +29,7 @@ import com.nordix.chekly.R
 import com.nordix.chekly.data.model.budget.MonthlyBudgetLimits
 import com.nordix.chekly.data.model.ReceiptCategory
 import com.nordix.chekly.main.colorForCategory
+import com.nordix.chekly.ui.receipt.categoryLabel
 import com.nordix.chekly.ui.theme.CheklyDimens
 import java.text.NumberFormat
 
@@ -69,7 +70,7 @@ internal fun BudgetSummaryCard(spent: Long, limits: MonthlyBudgetLimits) {
 
 @Composable
 internal fun CategoryBudgetRow(category: ReceiptCategory, spent: Long, limit: Long?, onEdit: (() -> Unit)?) {
-    val name = stringResource(category.nameRes)
+    val name = categoryLabel(category)
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = CheklyDimens.SpacingSmall),
         horizontalArrangement = Arrangement.spacedBy(CheklyDimens.SpacingMedium)

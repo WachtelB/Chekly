@@ -26,8 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nordix.chekly.R
 import com.nordix.chekly.core.R as CoreR
 import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
@@ -43,10 +43,7 @@ internal fun AddReceiptScreenContainer(
     onPermission: () -> Unit,
     onSaved: (Receipt) -> Unit,
     onCancel: () -> Unit,
-    viewModel: AddReceiptViewModel = viewModel(
-        viewModelStoreOwner = checkNotNull(LocalActivity.current as? ComponentActivity),
-        factory = AddReceiptViewModel.Factory
-    )
+    viewModel: AddReceiptViewModel = hiltViewModel(viewModelStoreOwner = checkNotNull(LocalActivity.current as? ComponentActivity))
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cancel = {

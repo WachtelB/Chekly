@@ -2,12 +2,7 @@ package com.nordix.chekly.history.edit
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nordix.chekly.CheklyApplication
 import com.nordix.chekly.R
 import com.nordix.chekly.data.model.MAX_RECEIPT_AMOUNT_RUB
 import com.nordix.chekly.data.model.Receipt
@@ -15,8 +10,11 @@ import com.nordix.chekly.data.model.error.ReceiptRequestError
 import com.nordix.chekly.data.model.error.ReceiptRequestException
 import com.nordix.chekly.data.repository.ReceiptPhotoRepository
 import com.nordix.chekly.data.repository.ReceiptRepository
+import com.nordix.chekly.history.domain.HistoryConnection
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,11 +24,12 @@ import kotlinx.serialization.json.Json
 
 private const val KEY_DRAFT = "receipt_edit_draft"
 
-internal class ReceiptEditViewModel(
+@HiltViewModel
+internal class ReceiptEditViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val receipts: ReceiptRepository,
     private val photos: ReceiptPhotoRepository,
-    private val onTokenChanged: (String) -> Unit = {}
+    private val connection: HistoryConnection
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<ReceiptEditUiState>(ReceiptEditUiState.Loading)
     val uiState = _uiState.asStateFlow()
@@ -61,7 +60,7 @@ internal class ReceiptEditViewModel(
         }
     }
 
-    fun updateToken(token: String) = onTokenChanged(token)
+    fun updateToken(token: String) = connection.updateToken(token)
 
     fun onShopNameChange(value: String) = edit { it.copy(shopName = value) }
 
@@ -239,19 +238,5 @@ internal class ReceiptEditViewModel(
         Json.decodeFromString<T>(value)
     } catch (_: SerializationException) {
         null
-    }
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as CheklyApplication
-                ReceiptEditViewModel(
-                    createSavedStateHandle(),
-                    application.receipts,
-                    application.receiptPhotos,
-                    application::updateHistoryToken
-                )
-            }
-        }
     }
 }
